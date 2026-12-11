@@ -303,3 +303,5 @@ label.chk .hint{margin:0;flex-basis:100%;padding-left:32px;margin-top:-6px}
 .seal-x{position:absolute;right:4px;bottom:2px;width:28px;height:28px;border:0;background:none;color:var(--mute);font-size:20px;line-height:1;cursor:pointer}
 .seal-x:hover{color:var(--wh)}
 body.seal-on{padding-bottom:130px}
+.seal-ask{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;min-height:38px;padding:0 16px;border:2px solid var(--wh);border-radius:999px;background:var(--bk);color:var(--wh);font-family:var(--round);font-weight:600;font-size:15px;cursor:pointer}
+.seal-ask:hover{background:var(--wh);color:var(--bk)}

@@ -270,15 +270,16 @@ function render(){({home,study,browse,progress,import:importView,login,loading})
 /* ---------- tiny seal game in the corner of the Make cards from notes screen ---------- */
 const seal=(()=>{
   const W=240,H=96,SEA=70,SX=34;
-  let box=null,cv=null,x=null,raf=0,last=0,st='idle',t=0,y=0,vy=0,spd=0,dist=0,best=0,bergs=[],gap=0,hidden=false,bye=0;
+  let box=null,ask=null,cv=null,x=null,raf=0,last=0,st='idle',t=0,y=0,vy=0,spd=0,dist=0,best=0,bergs=[],gap=0,bye=0;
   const reset=()=>{y=0;vy=0;spd=130;dist=0;bergs=[];gap=160};
   function build(){
     box=document.createElement('div');box.className='seal';
-    box.innerHTML=`<button type="button" class="seal-x" aria-label="Hide the game">×</button><canvas tabindex="0" aria-label="Seal game while your cards are made. Press Space or tap to jump over the icebergs."></canvas>`;
-    document.body.appendChild(box);cv=box.querySelector('canvas');
+    box.innerHTML=`<button type="button" class="seal-x" aria-label="Close the game">×</button><canvas tabindex="0" aria-label="Seal game while your cards are made. Press Space or tap to jump over the icebergs."></canvas>`;
+    ask=document.createElement('button');ask.type='button';ask.className='seal-ask';ask.textContent='Feeling bored?';ask.onclick=open;
+    cv=box.querySelector('canvas');
     const r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;x=cv.getContext('2d');x.scale(r,r);
     cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.focus({preventScroll:true});hop()});
-    box.querySelector('.seal-x').onclick=()=>{hidden=true;stop()};
+    box.querySelector('.seal-x').onclick=()=>{shut();document.body.appendChild(ask);ask.focus({preventScroll:true})};
   }
   function hop(){
     if(bye)return;
@@ -330,13 +331,15 @@ const seal=(()=>{
     const msg=bye?'Your cards are ready!':st==='idle'?'Tap or press Space to play':st==='over'?'Bonk! Tap to try again':'';
     if(msg)x.fillText(msg,8,7);
   }
-  function stop(){cancelAnimationFrame(raf);clearTimeout(bye);bye=0;if(box)box.remove();document.body.classList.remove('seal-on');st='idle'}
+  function open(){ask.remove();document.body.appendChild(box);document.body.classList.add('seal-on');st='idle';reset();draw();cv.focus({preventScroll:true})}
+  function shut(){cancelAnimationFrame(raf);clearTimeout(bye);bye=0;box.remove();document.body.classList.remove('seal-on');st='idle'}
+  function stop(){if(!box)return;shut();ask.remove()}
   return {sync(on,done){
-    if(on){if(bye){clearTimeout(bye);bye=0}
-      if(hidden||(box&&box.isConnected))return;
-      if(!box)build();document.body.appendChild(box);document.body.classList.add('seal-on');st='idle';reset();draw();return}
-    hidden=false;
-    if(!box||!box.isConnected||bye)return;
+    if(!box)build();
+    if(on){if(bye){clearTimeout(bye);bye=0;draw()}
+      if(!box.isConnected&&!ask.isConnected)document.body.appendChild(ask);return}
+    ask.remove();
+    if(!box.isConnected||bye)return;
     if(!done)return stop();
     cancelAnimationFrame(raf);bye=setTimeout(stop,1600);draw();
   }};

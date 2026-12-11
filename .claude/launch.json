@@ -4,8 +4,28 @@
     {
       "name": "lumen-preview",
       "runtimeExecutable": "/Users/office-air-teal/.local/node/bin/node",
-      "runtimeArgs": ["lumen/node_modules/vite/bin/vite.js", "preview", "lumen", "--port", "4173", "--strictPort"],
+      "runtimeArgs": [
+        "lumen/node_modules/vite/bin/vite.js",
+        "preview",
+        "lumen",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
       "port": 4173
+    },
+    {
+      "name": "lumen-preview-2",
+      "runtimeExecutable": "/Users/office-air-teal/.local/node/bin/node",
+      "runtimeArgs": [
+        "lumen/node_modules/vite/bin/vite.js",
+        "preview",
+        "lumen",
+        "--port",
+        "4174",
+        "--strictPort"
+      ],
+      "port": 4174
     }
   ]
 }

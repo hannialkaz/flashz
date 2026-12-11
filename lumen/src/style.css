@@ -307,3 +307,37 @@ label.chk .hint{margin:0;flex-basis:100%;padding-left:32px;margin-top:-6px}
 body.seal-on{padding-bottom:150px}
 .seal-ask{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;min-height:38px;padding:0 16px;border:2px solid var(--wh);border-radius:999px;background:var(--bk);color:var(--wh);font-family:var(--round);font-weight:600;font-size:15px;cursor:pointer}
 .seal-ask:hover{background:var(--wh);color:var(--bk)}
+/* music drawer: a white sticker panel that slides in from the right (bottom sheet on phones) */
+.mu-btn{padding:0 12px}
+.mu-btn.on{color:var(--wh)}
+.btn.mu-btn[aria-expanded="true"],.btn.mu-btn[aria-expanded="true"]:hover{color:var(--bk);background:var(--wh);border-color:var(--wh)}
+.mu{position:fixed;z-index:15;top:calc(80px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));width:380px;max-height:calc(100vh - 100px - env(safe-area-inset-top,0px));overflow:auto;padding:18px 20px 16px;background:var(--wh);color:var(--bk);border-radius:24px;box-shadow:8px 8px 0 0 var(--bk),8px 8px 0 3px var(--wh);transform:translateX(calc(100% + 40px));visibility:hidden;transition:transform .3s cubic-bezier(.3,1.3,.5,1),visibility 0s .3s}
+.mu.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.3,1.3,.5,1),visibility 0s}
+.mu-h{display:flex;align-items:center;margin-bottom:12px}
+.mu-h h2{font-size:24px}
+.mu-x{margin-left:auto;width:36px;height:36px;border-radius:50%;border:2px solid var(--bk);background:var(--wh);color:var(--bk);font-size:22px;line-height:1;cursor:pointer}
+.mu-f{display:flex;gap:8px}
+.mu-f input{flex:1;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--bk);background:var(--wh);color:var(--bk);font-size:14px}
+.mu-f input:focus-visible{outline-color:var(--bk)}
+.mu-f .btn.pri{background:var(--bk);color:var(--wh);border-color:var(--bk);padding:0 16px}
+.mu-f .btn.pri:hover{box-shadow:3px 3px 0 0 var(--bk)}
+.mu-p{margin-top:14px;border-radius:14px;overflow:hidden;background:var(--dim)}
+.mu-p iframe{display:block;width:100%;height:152px;border:0}
+.mu-p.tall iframe{height:352px}
+.mu-p.youtube iframe{height:auto;aspect-ratio:16/9}
+.mu-empty{padding:22px 18px;color:#bbb;font-size:14px;text-align:center}
+.mu-r{display:flex;flex-direction:column;gap:4px;margin-top:12px}
+.mu-r:empty{display:none}
+.mu-rh{font-size:12px;font-weight:700;color:#666;text-transform:uppercase;letter-spacing:.06em}
+.mu-ri{display:flex;align-items:center;gap:8px;padding:6px 8px;border:0;border-radius:10px;background:none;color:var(--bk);font-size:13px;text-align:left;cursor:pointer}
+.mu-ri:hover{background:#eee}
+.mu-ri span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mu-ri i{flex:none;width:10px;height:10px;border-radius:50%;border:2px solid var(--bk)}
+.mu-ri i.spotify{background:var(--bk)}
+.mu-ri:focus-visible{outline-color:var(--bk)}
+.mu-n{margin:12px 0 0;font-size:12px;line-height:1.45;color:#666}
+@media(max-width:760px){
+  .mu{top:auto;bottom:0;left:0;right:0;width:auto;max-height:80vh;border-radius:24px 24px 0 0;box-shadow:0 -3px 0 0 var(--wh);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateY(calc(100% + 20px))}
+  .mu-p.tall iframe{height:280px}
+}
+@media(prefers-reduced-motion:reduce){.mu,.mu.open{transition:none}}

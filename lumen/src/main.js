@@ -8,6 +8,7 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import './style.css';
 import {readFile,parseText,readNotesFile} from './importer.js';
+import {initMusic} from './music.js';
 
 const $=s=>document.querySelector(s);
 const LIBS={fflate:()=>import('fflate'),zstd:()=>import('fzstd'),
@@ -831,6 +832,7 @@ $('#home').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')go({name:'
 $('#nav-add').onclick=()=>{const d=view.deck||(decks[0]&&decks[0].id);if(!d){go({name:'home'});toast('Create a deck first');return}go({name:'browse',deck:d,adding:true})};
 $('#nav-prog').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')go({name:'progress'})};
 $('#nav-imp').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')importDlg(view.deck)};
+initMusic({toast});
 document.addEventListener('keydown',e=>{
   if(view.name!=='study'||dlg.open||(e.target.closest&&e.target.closest('input,textarea,select'))||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key===' '||e.key==='Enter'){if(!view.card)return;e.preventDefault();if(!view.shown)reveal();else answer(3)}

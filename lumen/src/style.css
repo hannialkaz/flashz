@@ -296,3 +296,10 @@ label.chk .hint{margin:0;flex-basis:100%;padding-left:32px;margin-top:-6px}
 .ai-busy .dot{width:12px;height:12px;border-radius:50%;background:var(--wh);animation:bob .6s ease-in-out infinite alternate}
 @media(max-width:520px){.ai-amt .seg{grid-template-columns:1fr}.ai-go .btn.pri{width:100%}.imp-tabs{width:100%}.imp-tabs button{flex:1;padding:0 10px}}
 @media(prefers-reduced-motion:reduce){.ai-busy .dot{animation:none}}
+
+.seal{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;width:240px;border:2px solid var(--wh);border-radius:14px;background:var(--bk);overflow:hidden;box-shadow:4px 4px 0 0 var(--bk),4px 4px 0 2px var(--wh)}
+.seal canvas{display:block;width:240px;height:96px;cursor:pointer;touch-action:manipulation}
+.seal canvas:focus-visible{outline:2px solid var(--wh);outline-offset:-6px}
+.seal-x{position:absolute;right:4px;bottom:2px;width:28px;height:28px;border:0;background:none;color:var(--mute);font-size:20px;line-height:1;cursor:pointer}
+.seal-x:hover{color:var(--wh)}
+body.seal-on{padding-bottom:130px}

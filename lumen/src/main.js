@@ -269,9 +269,9 @@ function go(v){view=v;undo=v.name==='study'?undo:[];render();window.scrollTo(0,0
 function render(){({home,study,browse,progress,import:importView,login,loading})[view.name]();seal.sync(view.name==='import'&&view.tab==='ai'&&!view.imp,view.name==='import'&&!!view.imp)}
 /* ---------- tiny seal game in the corner of the Make cards from notes screen ---------- */
 const seal=(()=>{
-  const W=240,H=96,SEA=70,SX=34;
-  let box=null,ask=null,cv=null,x=null,raf=0,last=0,st='idle',t=0,y=0,vy=0,spd=0,dist=0,best=0,bergs=[],gap=0,bye=0;
-  const reset=()=>{y=0;vy=0;spd=130;dist=0;bergs=[];gap=160};
+  const W=240,H=118,SEA=70,SX=34,DEEP=30;
+  let hold=0,box=null,ask=null,cv=null,x=null,raf=0,last=0,st='idle',t=0,y=0,vy=0,spd=0,dist=0,best=0,bergs=[],gap=0,bye=0;
+  const reset=()=>{y=0;vy=0;hold=0;spd=130;dist=0;bergs=[];gap=160};
   function build(){
     box=document.createElement('div');box.className='seal';
     box.innerHTML=`<button type="button" class="seal-x" aria-label="Close the game">×</button><canvas tabindex="0" aria-label="Seal game while your cards are made. Press Space or Up to jump over the icebergs, or Down to dive under them. On a touch screen, tap the top half to jump and the bottom half to dive."></canvas>`;
@@ -284,7 +284,7 @@ const seal=(()=>{
   function hop(dive){
     if(bye)return;
     if(st!=='play'){reset();st='play';last=0;loop();return}
-    if(y===0&&vy===0)vy=dive?150:-310;
+    if(y===0&&vy===0)vy=dive?200:-310;
   }
   addEventListener('keydown',e=>{
     if(!box||!box.isConnected||!/^(Space|ArrowUp|ArrowDown|KeyW|KeyS)$/.test(e.code))return;
@@ -298,12 +298,12 @@ const seal=(()=>{
     if(st==='play'){
       spd=Math.min(spd+4*dt,240);dist+=spd*dt;
       if(y<0||(y===0&&vy<0)){vy+=1150*dt;y+=vy*dt;if(y>=0)y=vy=0}            // in the air
-      else if(y>0||vy>0){vy-=300*dt;y+=vy*dt;if(y>18){y=18;vy=Math.min(vy,0)}if(y<=0)y=vy=0} // under water
+      else if(y>0||vy>0){if(hold>0)hold-=dt;else{vy-=300*dt;y+=vy*dt}if(y>DEEP){y=DEEP;vy=0;hold=.5}if(y<=0)y=vy=0} // under water
       gap-=spd*dt;
-      if(gap<=0){const w=12+Math.random()*12,h=12+Math.random()*14;bergs.push({x:W+4,w,h,p:Math.random()});gap=w+120+Math.random()*130}
+      if(gap<=0){const w=12+Math.random()*12,h=12+Math.random()*14;const p=Math.random();bergs.push({x:W+4,w,h,p,sub:8+p*6});gap=w+120+Math.random()*130}
       bergs.forEach(b=>b.x-=spd*dt);bergs=bergs.filter(b=>b.x+b.w>-4);
       const top=SEA-12+y;
-      for(const b of bergs)if(b.x<SX+16&&b.x+b.w>SX+3&&top<SEA+4&&top+10>SEA-b.h+3){st='over';best=Math.max(best,score());break}
+      for(const b of bergs)if(b.x<SX+16&&b.x+b.w>SX+3&&top<SEA+b.sub&&top+10>SEA-b.h+3){st='over';best=Math.max(best,score());break}
     }
     draw();
     if(st==='play')loop();
@@ -314,12 +314,12 @@ const seal=(()=>{
     x.strokeStyle='#fff';x.fillStyle='#fff';x.lineWidth=2;x.lineJoin='round';x.lineCap='round';
     // sea
     x.beginPath();for(let i=0;i<=W;i+=4)x.lineTo(i,SEA+2+Math.sin((i+dist)/9)*1.5);x.stroke();
-    x.globalAlpha=.4;x.beginPath();for(let i=6;i<W;i+=22){const k=(i-dist*.6)%W,j=k<0?k+W:k;x.moveTo(j,SEA+21);x.lineTo(j+7,SEA+21)}x.stroke();x.globalAlpha=1;
+    x.globalAlpha=.4;x.beginPath();for(let i=6;i<W;i+=22){const k=(i-dist*.6)%W,j=k<0?k+W:k;x.moveTo(j,SEA+40);x.lineTo(j+7,SEA+40)}x.stroke();x.globalAlpha=1;
     // icebergs
     for(const b of bergs){x.beginPath();x.moveTo(b.x,SEA+2);x.lineTo(b.x+b.w*(.25+b.p*.2),SEA-b.h);x.lineTo(b.x+b.w*.7,SEA-b.h*.7);x.lineTo(b.x+b.w,SEA+2);x.closePath();x.fill();
-      x.globalAlpha=.5;x.beginPath();x.moveTo(b.x+1,SEA+3);x.lineTo(b.x+b.w*.3,SEA+5);x.lineTo(b.x+b.w*.75,SEA+5);x.lineTo(b.x+b.w-1,SEA+3);x.stroke();x.globalAlpha=1}
+      x.globalAlpha=.5;x.beginPath();x.moveTo(b.x+1,SEA+3);x.lineTo(b.x+b.w*(.2+b.p*.2),SEA+b.sub);x.lineTo(b.x+b.w*.8,SEA+b.sub*.8);x.lineTo(b.x+b.w-1,SEA+3);x.stroke();x.globalAlpha=1}
     // seal
-    const by=SEA-6+y+(y===0&&st==='play'?Math.sin(t*10)*1:0),up=y<0?-.25:y>0||vy>0?(vy>0?.4:-.3):0;
+    const by=SEA-6+y+(y===0&&st==='play'?Math.sin(t*10)*1:0),up=y<0?-.25:hold>0?0:y>0||vy>0?(vy>0?.4:-.3):0;
     x.save();x.translate(SX+9,by);x.rotate(up);
     x.beginPath();x.ellipse(0,0,10,6,0,0,Math.PI*2);x.fill();             // body
     x.beginPath();x.arc(9,-5,5,0,Math.PI*2);x.fill();                     // head

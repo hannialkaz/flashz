@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flashz</title>
+<meta name="description" content="Spaced repetition flashcards, like Anki, in a flat black-and-white style. Make decks, import cards and study with Again, Hard, Good and Easy.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+<canvas id="ink" aria-hidden="true"></canvas>
+<header class="top"><div class="wrap">
+  <button class="logo" id="home" type="button"><i></i>Flashz</button>
+  <nav>
+    <button class="btn ghost" id="nav-add" type="button">Add card</button>
+    <button class="btn ghost" id="nav-imp" type="button">Import</button>
+  </nav>
+  <span class="streak" id="streak" role="status"></span>
+</div></header>
+<main class="wrap" id="app"><div class="loading">Loading your decks…</div></main>
+<div id="toast" role="status"></div>
+<dialog id="dlg"><form id="dform" method="dialog"></form></dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

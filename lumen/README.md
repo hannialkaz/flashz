@@ -67,11 +67,11 @@ The key stays on Supabase's server and never reaches the browser. Long notes are
 
 ## Music panel
 
-The 🎵 button opens a panel that plays Spotify or YouTube Music. Pasting a link works with no setup. Searching goes through the `music-search` Supabase Edge Function, which needs keys from Spotify and Google. It needs cloud backup (above) set up, and the person signed in or continuing as a guest.
+The 🎵 button opens a panel that plays Spotify or YouTube Music. Pasting a link works with no setup. Searching (YouTube only) goes through the `music-search` Supabase Edge Function, which needs a key from Google. It needs cloud backup (above) set up, and the person signed in or continuing as a guest.
 
-1. **Spotify:** at developer.spotify.com/dashboard, create an app (any name; redirect URI `https://hannialkaz.github.io/flashz/`; tick **Web API**). Open its **Settings** to see the **Client ID** and **Client secret**.
+1. **Spotify:** search is switched off (`SEARCHABLE` in `src/music.js`). Since December 2026 Spotify developer apps need Premium, and a public site needs Business access (a company and a review). Pasted Spotify links still play. If you get access, add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as secrets, show the Spotify logo and a link back on each result (Spotify's display rules), and set `spotify:true`.
 2. **YouTube:** in Google Cloud Console (project FLASHZ), go to **APIs & Services → Library**, find **YouTube Data API v3** and click **Enable**. Then **Credentials → Create credentials → API key**. Edit the key and, under **API restrictions**, choose **Restrict key** and pick only **YouTube Data API v3**. (Don't add a website restriction: the key is used from Supabase's server, not the website.)
-3. In Supabase, go to **Edge Functions → Secrets** and add `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` and `YOUTUBE_API_KEY`. Either service can be left out; its tab then says search isn't set up.
+3. In Supabase, go to **Edge Functions → Secrets** and add `YOUTUBE_API_KEY` with the key.
 4. In Supabase, open the **SQL Editor** and run the `music_search_cache` part at the end of `supabase/schema.sql`. This keeps search answers for a day. Search works without it, but YouTube's allowance runs out sooner.
 5. Deploy the function the same way as `make-cards`: **Edge Functions → Deploy a new function → Via Editor**, name it `music-search`, paste `supabase/functions/music-search/index.ts`, and deploy.
 

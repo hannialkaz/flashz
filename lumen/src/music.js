@@ -3,6 +3,9 @@
    The player is only loaded once the drawer is first opened, so Spotify and YouTube
    are not contacted for people who never use it. */
 const KEY='lumen.music';
+// Spotify's developer rules (Dec 2026) don't allow search for a public site without Business access,
+// so the Spotify tab only takes pasted links. Flip this to true if that changes.
+const SEARCHABLE={spotify:false,youtube:true};
 const NOTE='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.7v13a3 3 0 1 1-2-2.83V7.1L9 8.9z" fill="currentColor"/></svg>';
 
 /* Turn a pasted link into an embed. Returns null if it isn't one we know. */
@@ -36,7 +39,7 @@ function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}cat
 function save(o){try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 
 export function initMusic({toast,search}={}){
-  const st=Object.assign({url:'',recent:[],source:'spotify'},load());
+  const st=Object.assign({url:'',recent:[],source:'youtube'},load());
   // Recent used to be a list of links; now each is {url,title,img}.
   st.recent=(st.recent||[]).map(r=>typeof r==='string'?{url:r,title:r.replace(/^https?:\/\/(www\.)?/,'')}:r).filter(r=>r&&parseMusic(r.url));
   const btn=document.createElement('button');
@@ -65,8 +68,10 @@ export function initMusic({toast,search}={}){
   function setSource(v){
     st.source=v==='youtube'?'youtube':'spotify';save(st);
     srcBtns.forEach(b=>{const on=b.dataset.src===st.source;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1});
+    inp.placeholder=SEARCHABLE[st.source]?'Search or paste a link':'Paste a Spotify link';
+    if(!SEARCHABLE[st.source])res.innerHTML='';
   }
-  srcBtns.forEach(b=>{b.onclick=()=>{setSource(b.dataset.src);if(inp.value.trim()&&!parseMusic(inp.value))find(inp.value.trim());else inp.focus()};
+  srcBtns.forEach(b=>{b.onclick=()=>{setSource(b.dataset.src);if(inp.value.trim()&&!parseMusic(inp.value)&&SEARCHABLE[st.source])find(inp.value.trim());else inp.focus()};
     b.onkeydown=e=>{if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)){e.preventDefault();const o=srcBtns.find(x=>x!==b);setSource(o.dataset.src);o.focus()}}});
   setSource(st.source);
 
@@ -127,6 +132,7 @@ export function initMusic({toast,search}={}){
     const v=inp.value.trim();if(!v)return;
     if(parseMusic(v)){use(v);return}
     if(/^(https?:\/\/|spotify:)/i.test(v)){toast&&toast("That link isn't from Spotify or YouTube Music");return}
+    if(!SEARCHABLE[st.source]){const d=document.createElement('div');d.className='mu-msg';d.textContent='Spotify search isn’t available. Paste a Spotify link here, or switch to YouTube to search.';res.replaceChildren(d);return}
     find(v)};
   btn.onclick=()=>open(!box.classList.contains('open'));
   box.querySelector('.mu-x').onclick=()=>open(false);

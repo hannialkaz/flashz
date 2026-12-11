@@ -48,9 +48,9 @@ async function spotify(q: string): Promise<Item[]> {
   const img = (a: { url?: string; width?: number }[] = []) => (a.slice().sort((x, y) => (x.width || 0) - (y.width || 0)).find((i) => (i.width || 300) >= 64) || a[0])?.url || '';
   const names = (a: { name?: string }[] = []) => a.map((x) => x.name).filter(Boolean).join(', ');
   const out: Item[] = [];
-  for (const p of j.playlists?.items || []) if (p) out.push({ kind: 'playlist', title: p.name, sub: `Playlist · ${p.owner?.display_name || 'Spotify'}`, img: img(p.images), url: p.external_urls?.spotify });
-  for (const a of j.albums?.items || []) if (a) out.push({ kind: 'album', title: a.name, sub: `Album · ${names(a.artists)}`, img: img(a.images), url: a.external_urls?.spotify });
-  for (const t of j.tracks?.items || []) if (t) out.push({ kind: 'song', title: t.name, sub: `Song · ${names(t.artists)}`, img: img(t.album?.images), url: t.external_urls?.spotify });
+  for (const p of j.playlists?.items || []) if (p) out.push({ kind: 'playlist', title: p.name, sub: `Playlist \u00b7 ${p.owner?.display_name || 'Spotify'}`, img: img(p.images), url: p.external_urls?.spotify });
+  for (const a of j.albums?.items || []) if (a) out.push({ kind: 'album', title: a.name, sub: `Album \u00b7 ${names(a.artists)}`, img: img(a.images), url: a.external_urls?.spotify });
+  for (const t of j.tracks?.items || []) if (t) out.push({ kind: 'song', title: t.name, sub: `Song \u00b7 ${names(t.artists)}`, img: img(t.album?.images), url: t.external_urls?.spotify });
   return out.filter((i) => i.url && i.title);
 }
 
@@ -79,7 +79,7 @@ async function youtube(q: string): Promise<Item[]> {
     return {
       kind: list ? 'playlist' : 'video',
       title: unescape(s.title),
-      sub: `${list ? 'Playlist' : 'Video'} · ${unescape(ch)}`,
+      sub: `${list ? 'Playlist' : 'Video'} \u00b7 ${unescape(ch)}`,
       img: s.thumbnails?.medium?.url || s.thumbnails?.default?.url || '',
       url: list ? `https://www.youtube.com/playlist?list=${list}` : vid ? `https://www.youtube.com/watch?v=${vid}` : '',
     };
@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
   const key = `${source}:${q.toLowerCase()}`;
   const hit = await cached(key);
   if (hit) return reply({ items: hit, cached: true });
-  if (tooMany(who.user.id)) return reply({ error: 'That’s a lot of searches. Wait a few minutes and try again.' }, 429);
+  if (tooMany(who.user.id)) return reply({ error: 'That\u2019s a lot of searches. Wait a few minutes and try again.' }, 429);
 
   const name = source === 'youtube' ? 'YouTube' : 'Spotify';
   try {
@@ -142,11 +142,11 @@ Deno.serve(async (req) => {
     return reply({ items });
   } catch (e) {
     const m = String((e as Error)?.message || e);
-    if (m === 'setup') return reply({ error: `${name} search isn’t set up yet: its key is missing on the server.` }, 503);
-    if (m === 'quota') return reply({ error: 'YouTube search has used up today’s allowance. Try Spotify, paste a link, or try again tomorrow.' }, 503);
+    if (m === 'setup') return reply({ error: `${name} search isn\u2019t set up yet: its key is missing on the server.` }, 503);
+    if (m === 'quota') return reply({ error: 'YouTube search has used up today\u2019s allowance. Try Spotify, paste a link, or try again tomorrow.' }, 503);
     if (/token 40[01]/.test(m)) return reply({ error: 'The Spotify keys on the server are wrong.' }, 502);
-    if (/ 40[03]$/.test(m) && source === 'youtube') return reply({ error: 'The YouTube key on the server is wrong, or the YouTube Data API isn’t turned on for it.' }, 502);
+    if (/ 40[03]$/.test(m) && source === 'youtube') return reply({ error: 'The YouTube key on the server is wrong, or the YouTube Data API isn\u2019t turned on for it.' }, 502);
     console.error(name, m);
-    return reply({ error: `Couldn’t reach ${name}. Try again in a moment.` }, 502);
+    return reply({ error: `Couldn\u2019t reach ${name}. Try again in a moment.` }, 502);
   }
 });

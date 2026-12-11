@@ -111,8 +111,12 @@ Deno.serve(async (req) => {
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     console.error('OpenRouter error', res.status, detail.slice(0, 500));
-    const msg: Record<number, string> =
-      { 401: 'The OpenRouter key on the server is wrong or was deleted.', 402: 'The OpenRouter account is out of credit.', 429: 'The AI is busy right now. Wait a minute and try again.' };
+    const msg: Record<number, string> = {
+      401: 'The OpenRouter key on the server is wrong or was deleted.',
+      402: 'The OpenRouter account is out of credit.',
+      403: /limit/i.test(detail) ? 'The OpenRouter key has reached its spending limit. Raise it at openrouter.ai under Keys.' : 'OpenRouter refused these notes. Try different notes or another model.',
+      429: 'The AI is busy right now. Wait a minute and try again.',
+    };
     return reply({ error: msg[res.status] || `The AI service returned an error (${res.status}). Try again.` }, 502);
   }
 

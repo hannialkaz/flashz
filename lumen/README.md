@@ -56,7 +56,7 @@ With Supabase set up, new visitors see a sign-in page first. People who already 
 
 ## AI cards from notes (OpenRouter)
 
-"Make cards from notes" sends pasted notes or a study guide to the `make-cards` Supabase Edge Function, which asks an AI model on OpenRouter to write the cards. The person checks the cards before they're added. It needs cloud backup (above) set up, and the person signed in or continuing as a guest.
+"Make cards from notes" sends pasted notes or a study guide to the `make-cards` Supabase Edge Function, which asks an AI model on OpenRouter to write the cards. The person checks the cards before they're added. Notes can be pasted or opened from a PDF, Word (.docx) or text file; the file is read in the browser with pdf.js and fflate, and only its text is sent. Scanned PDFs (pictures of pages, no text layer) and old .doc files aren't supported. It needs cloud backup (above) set up, and the person signed in or continuing as a guest.
 
 1. At openrouter.ai, add credit and create a key under **Keys**. Set a **credit limit** on the key so a bug or misuse can't run up a bill.
 2. In Supabase, go to **Edge Functions → Secrets** and add `OPENROUTER_API_KEY` with the key. Optionally add `OPENROUTER_MODEL` to use a different model (default `anthropic/claude-haiku-5.5`; any model id from openrouter.ai/models works).

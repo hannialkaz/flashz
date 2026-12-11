@@ -142,9 +142,50 @@ export async function readFile(file,libs){
   if(ext==='apkg'||ext==='colpkg')return readApkg(await file.arrayBuffer(),libs);
   if(ext==='xlsx')r=await readXlsx(await file.arrayBuffer(),libs);
   else if(['docx','doc','pdf','pages','odt','rtf','xls','numbers'].includes(ext))
-    throw new Error(ext==='xls'||ext==='numbers'?'Save the spreadsheet as .xlsx or .csv, then try again.':'Word and PDF files aren’t supported yet. Copy the text out of the document and paste it below instead.');
+    throw new Error(ext==='xls'||ext==='numbers'?'Save the spreadsheet as .xlsx or .csv, then try again.':'To make cards from a Word or PDF file, use the “Notes, with AI” tab.');
   else if(ext==='csv'||ext==='tsv')r=parseCSV(await file.text(),ext==='tsv'?'\t':null);
   else r=parseText(await file.text());
   if(!r.length)throw new Error('No cards found in that file. Put one card per line, with the front and back separated by a tab, “ - ”, “::” or “;”.');
   return {cards:r,decks:[],media:0,source:ext};
+}
+
+/* Notes for AI cards: plain text out of .txt, .md, .docx or .pdf. */
+const decodeXml=s=>s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi,(m,e)=>({lt:'<',gt:'>',amp:'&',quot:'"',apos:"'"}[e.toLowerCase()]??String.fromCodePoint(e[1].toLowerCase()==='x'?parseInt(e.slice(2),16):+e.slice(1))));
+async function readDocx(buf,libs){
+  const {unzipSync,strFromU8}=await libs.fflate();
+  let z;try{z=unzipSync(new Uint8Array(buf),{filter:f=>f.name==='word/document.xml'})}catch(e){throw new Error('That Word file couldn’t be opened. It may be damaged, or protected with a password.')}
+  if(!z['word/document.xml'])throw new Error('That doesn’t look like a Word document.');
+  let x=strFromU8(z['word/document.xml']);
+  x=x.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g,'').replace(/<w:delText[\s\S]*?<\/w:delText>/g,'');
+  const paras=x.split(/<\/w:p>/).map(p=>{let out='';
+    p.replace(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/?>/g,(m,t,k)=>{out+=t!=null?decodeXml(t):k==='tab'?'\t':'\n';return m});
+    return out.trim()});
+  return paras.filter(Boolean).join('\n\n');
+}
+async function readPdf(buf,libs){
+  const pdf=await libs.pdf();
+  const task=pdf.getDocument({data:new Uint8Array(buf),isEvalSupported:false});let doc;
+  try{doc=await task.promise}
+  catch(e){throw new Error(e&&e.name==='PasswordException'?'That PDF is protected with a password. Remove the password and try again.':'That PDF couldn’t be opened. It may be damaged.')}
+  try{
+    const pages=[];
+    for(let i=1;i<=doc.numPages;i++){
+      const pg=await doc.getPage(i),tc=await pg.getTextContent();
+      let s='';for(const it of tc.items){if('str' in it){s+=it.str;if(it.hasEOL)s+='\n'}}
+      pages.push(s.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim());pg.cleanup();
+    }
+    const text=pages.filter(Boolean).join('\n\n');
+    if((text.match(/\S+/g)||[]).length<Math.max(5,doc.numPages*3))
+      throw new Error('No text found in that PDF. It looks like scanned pages or photos, which can’t be read yet. Use a PDF saved from a document, or type the notes in.');
+    return text;
+  }finally{task.destroy()}
+}
+export async function readNotesFile(file,libs){
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(ext==='docx')return readDocx(await file.arrayBuffer(),libs);
+  if(ext==='pdf'||file.type==='application/pdf')return readPdf(await file.arrayBuffer(),libs);
+  if(ext==='doc')throw new Error('Old Word files (.doc) can’t be read. Open it in Word, save it as .docx, then try again.');
+  if(['pages','odt','rtf','ppt','pptx','key'].includes(ext))throw new Error('That kind of file can’t be read yet. Save it as a PDF or Word (.docx) file, or copy and paste the text.');
+  if(!['txt','md','markdown','text'].includes(ext)&&file.type&&!file.type.startsWith('text/'))throw new Error('Open a PDF, Word (.docx) or text file.');
+  return (await file.text()).replace(/^﻿/,'');
 }

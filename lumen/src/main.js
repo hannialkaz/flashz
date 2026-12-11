@@ -7,10 +7,11 @@ import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import './style.css';
-import {readFile,parseText} from './importer.js';
+import {readFile,parseText,readNotesFile} from './importer.js';
 
 const $=s=>document.querySelector(s);
 const LIBS={fflate:()=>import('fflate'),zstd:()=>import('fzstd'),
+  pdf:async()=>{const [pdf,{default:worker}]=await Promise.all([import('pdfjs-dist/legacy/build/pdf.min.mjs'),import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]);pdf.GlobalWorkerOptions.workerSrc=worker;return pdf},
   sql:async()=>{const [{default:init},{default:wasm}]=await Promise.all([import('sql.js'),import('sql.js/dist/sql-wasm-browser.wasm?url')]);return init({locateFile:()=>wasm})}};
 const app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -568,7 +569,7 @@ function aiView(head){
     <p class="hint ai-lead">Paste your notes or a study guide. AI picks out the key facts and writes the cards, then you check them before they’re added.</p>
     <textarea id="atx" rows="12" placeholder="Paste notes or a study guide here…"${run?' readonly':''}>${esc(t)}</textarea>
     <div class="row ai-row">
-      <label class="btn ghost ai-file">Open a text file<input type="file" id="afile" accept=".txt,.md,text/plain,text/markdown" hidden${run?' disabled':''}></label>
+      <label class="btn ghost ai-file">${view.aiLoad?'Reading file…':'Open a file'}<input type="file" id="afile" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" hidden${run||view.aiLoad?' disabled':''}></label>
       <span class="hint" id="acount">${words?`${words.toLocaleString()} words${parts>1?` · read in ${parts} parts`:''}${t.length>AI_MAX?' · only the first '+AI_MAX.toLocaleString()+' characters are used':''}`:''}</span>
     </div>
     <fieldset class="ai-amt"><legend>How many cards</legend>
@@ -590,8 +591,12 @@ function aiView(head){
     $('#ago').disabled=!w||!!why};
   app.querySelectorAll('input[name=aa]').forEach(x=>x.onchange=()=>{view.aiAmt=x.value});
   $('#afile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-    if(!/\.(txt|md|markdown)$/i.test(f.name)&&f.type&&!f.type.startsWith('text/')){toast('Only text files for now. Copy and paste from PDFs or Word.');return}
-    view.aiText=(await f.text()).replace(/^\uFEFF/,'');view.aiName=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();view.err=null;render()};
+    const v=view;v.aiLoad=true;v.err=null;render();
+    try{const t=await readNotesFile(f,LIBS);if(!t.trim())throw new Error('No text found in that file.');
+      v.aiText=t;v.aiName=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim()}
+    catch(err){console.error(err);v.err=err&&err.message||'That file couldn’t be read.'}
+    finally{v.aiLoad=false}
+    if(view===v)render()};
   if($('#astop'))$('#astop').onclick=()=>{view.ai.stop=true;view.ai.msg='Stopping after this part…';render()};
   $('#af').onsubmit=e=>{e.preventDefault();makeCards()};
 }

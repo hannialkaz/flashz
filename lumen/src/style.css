@@ -50,7 +50,7 @@ main{padding-block:40px 80px;position:relative;z-index:1}
 .hero .go{margin-top:22px;min-height:52px;padding:0 26px;font-size:17px}
 .sec-h{display:flex;align-items:baseline;gap:12px;margin:64px 0 8px;flex-wrap:wrap}
 .sec-h h2{font-size:32px}
-.sec-h .btn{margin-left:auto}
+.sec-h h2{margin-right:auto}
 .ledger{list-style:none;margin:0;padding:0}
 .lrow{display:grid;grid-template-columns:minmax(0,1fr) 76px 76px 76px 190px;align-items:center;gap:8px;padding:16px 0;border-top:2px solid var(--line)}
 .lrow.head{font-size:13px;color:var(--mute);padding:8px 0;border-top:0}
@@ -267,3 +267,32 @@ label.chk .hint{margin:0;flex-basis:100%;padding-left:32px;margin-top:-6px}
 .imp-go{position:sticky;bottom:0;padding:16px 0 calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bk) 30%);display:flex;justify-content:flex-end;margin-top:8px;z-index:2}
 .imp-go .btn{min-height:54px;padding:0 28px;font-size:17px}
 @media(max-width:760px){.imp-go .btn{width:100%}.imp-h .btn{margin-left:0}}
+
+/* import tabs and AI cards */
+.imp-tabs{display:flex;gap:6px;margin-bottom:22px;padding:5px;border:2px solid var(--line);border-radius:999px;width:max-content;max-width:100%}
+.imp-tabs button{white-space:nowrap;min-height:40px;padding:0 18px;border-radius:999px;border:0;background:none;color:var(--mute);font-weight:700;cursor:pointer}
+.imp-tabs button:hover{color:var(--wh)}
+.imp-tabs button[aria-selected=true]{background:var(--wh);color:var(--bk)}
+.ai{gap:14px}
+.ai-lead{margin:0;font-size:16px;max-width:62ch}
+.ai textarea{min-height:260px;line-height:1.5;font-weight:600;resize:vertical}
+.ai textarea[readonly]{opacity:.6}
+.ai-file{border-color:var(--line);cursor:pointer}
+.ai-file:focus-within{outline:3px solid var(--wh);outline-offset:3px}
+.ai-amt{margin:0;padding:0;border:0}
+.ai-amt legend{font-size:13px;color:var(--mute);margin-bottom:8px;padding:0}
+.ai-amt .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ai-amt label{cursor:pointer}
+.ai-amt input{position:absolute;opacity:0;pointer-events:none}
+.ai-amt label span{display:grid;gap:2px;padding:12px 14px;border:2px solid var(--line);border-radius:18px;height:100%}
+.ai-amt label small{color:var(--mute);font-size:13px}
+.ai-amt input:checked+span{border-color:var(--wh);background:var(--wh);color:var(--bk)}
+.ai-amt input:checked+span small{color:#555}
+.ai-amt input:focus-visible+span{outline:3px solid var(--wh);outline-offset:3px}
+.ai-go{justify-content:flex-end}
+.ai-go .hint{flex:1 1 260px}
+.ai-go .btn.pri{min-height:54px;padding:0 28px;font-size:17px}
+.ai-busy{display:flex;align-items:center;gap:10px;color:var(--wh)!important}
+.ai-busy .dot{width:12px;height:12px;border-radius:50%;background:var(--wh);animation:bob .6s ease-in-out infinite alternate}
+@media(max-width:520px){.ai-amt .seg{grid-template-columns:1fr}.ai-go .btn.pri{width:100%}.imp-tabs{width:100%}.imp-tabs button{flex:1;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){.ai-busy .dot{animation:none}}

@@ -54,6 +54,18 @@ With Supabase set up, new visitors see a sign-in page first. People who already 
   - **Google:** in Google Cloud Console, go to **APIs & Services → Credentials → Create credentials → OAuth client ID** (type "Web application"). Add `https://<your-project>.supabase.co/auth/v1/callback` as an authorized redirect URI. Paste the client ID and secret into Supabase under **Authentication → Sign In / Providers → Google**.
   - **Microsoft:** in the Azure portal, go to **Microsoft Entra ID → App registrations → New registration**. Choose "Accounts in any organizational directory and personal Microsoft accounts" and set the redirect URI (Web) to the same Supabase callback. Under **Certificates & secrets**, make a client secret. Paste the Application (client) ID and the secret **Value** into Supabase under **Authentication → Sign In / Providers → Azure**.
 
+## AI cards from notes (OpenRouter)
+
+"Make cards from notes" sends pasted notes or a study guide to the `make-cards` Supabase Edge Function, which asks an AI model on OpenRouter to write the cards. The person checks the cards before they're added. It needs cloud backup (above) set up, and the person signed in or continuing as a guest.
+
+1. At openrouter.ai, add credit and create a key under **Keys**. Set a **credit limit** on the key so a bug or misuse can't run up a bill.
+2. In Supabase, go to **Edge Functions → Secrets** and add `OPENROUTER_API_KEY` with the key. Optionally add `OPENROUTER_MODEL` to use a different model (default `anthropic/claude-haiku-5.5`; any model id from openrouter.ai/models works).
+3. Deploy the function. Either:
+   - **Dashboard:** **Edge Functions → Deploy a new function → Via Editor**, name it `make-cards`, paste `supabase/functions/make-cards/index.ts`, and deploy. Or
+   - **Command line:** `npx supabase login`, then `npx supabase functions deploy make-cards --project-ref <your-project-ref>`.
+
+The key stays on Supabase's server and never reaches the browser. Long notes are split into parts of about 12,000 characters (up to 150,000 characters in all). Anonymous guests can use it too, so before the site goes public, consider a daily limit per person.
+
 ## Put it online
 
 Any static host works. The build output is the `dist` folder.

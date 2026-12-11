@@ -306,7 +306,7 @@ function home(){
       ${best?`<button class="btn pri go" data-study="${esc(best.id)}" type="button">Study ${esc(best.name)}</button>`:''}
     </div>
   </section>
-  <div class="sec-h"><h2>Decks</h2><button class="btn" id="nd" type="button">New deck</button></div>
+  <div class="sec-h"><h2>Decks</h2><button class="btn" id="aimk" type="button">Make cards from notes</button><button class="btn" id="nd" type="button">New deck</button></div>
   <form class="newdeck" id="ndf" hidden><input type="text" id="ndn" placeholder="Deck name, for example Japanese N5 vocab" maxlength="80" autocomplete="off"><button class="btn pri" type="submit">Create deck</button><button class="btn ghost" type="button" id="ndc">Cancel</button></form>
   ${rows?`<ul class="ledger"><li class="lrow head"><span>Deck</span><span>New</span><span>Learning</span><span>Review</span><span></span></li>${rows}</ul>`:`<div class="empty">No decks yet. Create one to start adding cards.</div>`}
   ${sample?`<p class="note">These are sample decks with made-up review history, so you can try things out. The history clears and your own progress is saved from your first change.</p>`:''}
@@ -320,6 +320,7 @@ function home(){
   const st=app.querySelector('.stack[data-study]');if(st)st.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();st.click()}};
   const f=$('#ndf');
   $('#nd').onclick=()=>{f.hidden=false;$('#ndn').focus()};
+  $('#aimk').onclick=()=>go({name:'import',deck:null,tab:'ai'});
   $('#ndc').onclick=()=>{f.hidden=true};
   f.onsubmit=e=>{e.preventDefault();const name=$('#ndn').value.trim();if(!name)return;touch();
     const d={id:uid(),name,color:COLORS[decks.length%COLORS.length],created:Date.now()};decks.push(d);store.put('decks',d);go({name:'browse',deck:d.id,adding:true})};
@@ -435,9 +436,9 @@ function editCard(c){
 function importDlg(deckId){go({name:'import',deck:deckId||null})}
 const plain=t=>String(t).replace(/\*\*(.+?)\*\*|\*(.+?)\*|`(.+?)`/g,(_,x,y,z)=>x||y||z);
 const cardKey=(f,b)=>(f+'\u0000'+b).toLowerCase().replace(/\s+/g,' ');
-function setImp(r,fileName){
+function setImp(r,fileName,name){
   const have=new Set(cards.map(c=>cardKey(c.front,c.back)));
-  const base=(fileName||'').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+  const base=name||(fileName||'').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
   const known=view.deck&&deckOf(view.deck)?view.deck:null;
   view.imp={file:fileName||'',source:r.source,media:r.media||0,decks:r.decks||[],
     rows:r.cards.map(c=>({...c,on:true,dup:have.has(cardKey(c.front,c.back))})),
@@ -455,9 +456,10 @@ function impPicked(){const m=view.imp;return m.rows.filter(r=>r.on&&!(m.skipDup&
 function importView(){
   updStreak();
   const m=view.imp,s=n=>n===1?'':'s';
-  const head=`<div class="st-top"><button class="btn ghost" id="back" type="button">All decks</button><h2>Import cards</h2></div>`;
+  const head=`<div class="st-top"><button class="btn ghost" id="back" type="button">All decks</button><h2>${view.tab==='ai'?'Make cards from notes':'Import cards'}</h2></div>`;
+  if(!m&&view.tab==='ai')return aiView(head);
   if(!m){
-    app.innerHTML=head+`
+    app.innerHTML=head+impTabs()+`
     <label class="drop${view.busy?' busy':''}" id="drop" for="ifile">
       <span class="drop-ic" aria-hidden="true"><i></i><i></i></span>
       <b>${view.busy?esc(view.busy):'Drop a file here, or choose one'}</b>
@@ -470,6 +472,7 @@ function importView(){
       <textarea id="itx" rows="7" placeholder="bonjour - hello&#10;merci :: thank you&#10;au revoir;goodbye">${esc(view.text||'')}</textarea>
       <div class="row"><span class="hint" id="icount">One card per line. Separate front and back with a tab, “ - ”, “::” or “;”. Q: and A: lines work too.</span><button class="btn pri" type="submit" id="ipre" disabled>Preview cards</button></div>
     </form>`;
+    tabsWire();
     const fi=$('#ifile'),dz=$('#drop'),tx=$('#itx');
     fi.onchange=()=>{readImport(fi.files[0]);fi.value=''};
     dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};
@@ -484,9 +487,9 @@ function importView(){
   const pick=impPicked(),dups=m.rows.filter(r=>r.dup).length,withSched=m.rows.filter(r=>r.sched).length;
   const deckOpts=decks.map(d=>`<option value="${esc(d.id)}"${m.target===d.id?' selected':''}>${esc(d.name)}</option>`).join('')+`<option value="__new"${m.target==='__new'?' selected':''}>New deck…</option>`;
   const MAX=400,shown=m.rows.slice(0,MAX);
-  const sub=[m.file?esc(m.file):'Pasted text',m.decks.length>1?`${m.decks.length} decks`:'',m.media?`${m.media} picture${s(m.media)} and sound${s(m.media)} left out, since Flashz cards are text only`:''].filter(Boolean).join(' · ');
+  const sub=m.source==='ai'?'Made by AI from your notes. Check them, untick any you don’t want, and tap a card to fix it.':[m.file?esc(m.file):'Pasted text',m.decks.length>1?`${m.decks.length} decks`:'',m.media?`${m.media} picture${s(m.media)} and sound${s(m.media)} left out, since Flashz cards are text only`:''].filter(Boolean).join(' · ');
   app.innerHTML=head+`
-  <div class="imp-h"><div><h3>${m.rows.length} card${s(m.rows.length)} found</h3><p class="hint">${sub}</p></div><button class="btn ghost" id="iagain" type="button">Choose a different file</button></div>
+  <div class="imp-h"><div><h3>${m.rows.length} card${s(m.rows.length)} found</h3><p class="hint">${sub}</p></div><button class="btn ghost" id="iagain" type="button">${m.source==='ai'?'Back to my notes':'Choose a different file'}</button></div>
   <div class="imp-o">
     <fieldset><legend>Put them in</legend>
       ${m.decks.length?`<label class="chk"><input type="radio" name="im" value="keep"${m.mode==='keep'?' checked':''}>${m.decks.length>1?'Keep the Anki decks':'Its own deck'} <span class="hint">${esc(m.decks.slice(0,4).join(', '))}${m.decks.length>4?` and ${m.decks.length-4} more`:''}</span></label>
@@ -538,8 +541,85 @@ function doImport(){
   if(store.putMany)store.putMany('cards',made);else made.forEach(c=>store.put('cards',c));
   const nd=new Set(made.map(c=>c.deck)).size;
   toast(`Imported ${made.length} card${made.length===1?'':'s'}${nd>1?` into ${nd} decks`:''}`);
-  view.imp=null;view.text='';
+  view.imp=null;view.text='';view.aiText='';
   go(nd>1?{name:'home'}:{name:'browse',deck:lastDeck});
+}
+
+/* ---------- AI cards: notes or a study guide go to the make-cards Edge Function (OpenRouter) ---------- */
+function impTabs(){return `<div class="seg imp-tabs" role="tablist"><button type="button" role="tab" data-tab="file" aria-selected="${view.tab!=='ai'}">File or list</button><button type="button" role="tab" data-tab="ai" aria-selected="${view.tab==='ai'}">Notes, with AI</button></div>`}
+function tabsWire(){app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(view.ai)return;view.tab=b.dataset.tab;view.err=null;render()})}
+const AI_PART=12000,AI_MAX=150000;
+function splitNotes(t){
+  const parts=[];let cur='';
+  const push=x=>{if(x.trim())parts.push(x.trim())};
+  const pieces=t.split(/\n\s*\n/).flatMap(p=>{if(p.length<=AI_PART)return [p];
+    const out=[];let c='';for(const l of p.split(/(?<=[.!?])\s+|\n/)){if(c.length+l.length+1>AI_PART){out.push(c);c=''}c+=(c?' ':'')+l}
+    out.push(c);return out.flatMap(x=>x.length>AI_PART?x.match(new RegExp(`[\\s\\S]{1,${AI_PART}}`,'g')):[x])});
+  for(const p of pieces){if(cur&&cur.length+p.length+2>AI_PART){push(cur);cur=''}cur+=(cur?'\n\n':'')+p}
+  push(cur);return parts;
+}
+function aiReady(){return !!(store.sb&&store.user)}
+function aiView(head){
+  const t=view.aiText||'',amt=view.aiAmt||'normal',run=view.ai;
+  const words=(t.match(/\S+/g)||[]).length,parts=t.trim()?splitNotes(t.slice(0,AI_MAX)).length:0;
+  const why=!SB_URL||!SB_KEY?'AI cards need cloud backup (Supabase) set up for this copy of Flashz.':!aiReady()?'Sign in, or continue without an account, to use AI cards.':'';
+  app.innerHTML=head+impTabs()+`
+  <form class="paste ai" id="af">
+    <p class="hint ai-lead">Paste your notes or a study guide. AI picks out the key facts and writes the cards, then you check them before they’re added.</p>
+    <textarea id="atx" rows="12" placeholder="Paste notes or a study guide here…"${run?' readonly':''}>${esc(t)}</textarea>
+    <div class="row ai-row">
+      <label class="btn ghost ai-file">Open a text file<input type="file" id="afile" accept=".txt,.md,text/plain,text/markdown" hidden${run?' disabled':''}></label>
+      <span class="hint" id="acount">${words?`${words.toLocaleString()} words${parts>1?` · read in ${parts} parts`:''}${t.length>AI_MAX?' · only the first '+AI_MAX.toLocaleString()+' characters are used':''}`:''}</span>
+    </div>
+    <fieldset class="ai-amt"><legend>How many cards</legend>
+      <div class="seg">${[['few','Fewer','Just the main points'],['normal','Normal','All the key facts'],['many','More','Every detail']].map(([v,l,h])=>`<label><input type="radio" name="aa" value="${v}"${amt===v?' checked':''}${run?' disabled':''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div>
+    </fieldset>
+    ${view.err?`<p class="imp-err" role="alert">${esc(view.err)}</p>`:''}
+    ${why?`<p class="imp-err">${esc(why)}</p>`:''}
+    <div class="row ai-go">
+      ${run?`<span class="hint ai-busy" role="status"><span class="dot" aria-hidden="true"></span>${esc(run.msg)}</span><button class="btn ghost" type="button" id="astop">Stop</button>`
+        :`<span class="hint">Your notes are sent to an AI service to make the cards. AI can make mistakes, so check each card.</span>`}
+      <button class="btn pri" type="submit" id="ago"${run||!words||why?' disabled':''}>Make cards</button>
+    </div>
+  </form>`;
+  tabsWire();
+  $('#back').onclick=()=>{if(view.ai)view.ai.stop=true;go({name:'home'})};
+  const tx=$('#atx');
+  tx.oninput=()=>{view.aiText=tx.value;const w=(tx.value.match(/\S+/g)||[]).length,p=tx.value.trim()?splitNotes(tx.value.slice(0,AI_MAX)).length:0;
+    $('#acount').textContent=w?`${w.toLocaleString()} words${p>1?` · read in ${p} parts`:''}${tx.value.length>AI_MAX?' · only the first '+AI_MAX.toLocaleString()+' characters are used':''}`:'';
+    $('#ago').disabled=!w||!!why};
+  app.querySelectorAll('input[name=aa]').forEach(x=>x.onchange=()=>{view.aiAmt=x.value});
+  $('#afile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    if(!/\.(txt|md|markdown)$/i.test(f.name)&&f.type&&!f.type.startsWith('text/')){toast('Only text files for now. Copy and paste from PDFs or Word.');return}
+    view.aiText=(await f.text()).replace(/^\uFEFF/,'');view.aiName=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();view.err=null;render()};
+  if($('#astop'))$('#astop').onclick=()=>{view.ai.stop=true;view.ai.msg='Stopping after this part…';render()};
+  $('#af').onsubmit=e=>{e.preventDefault();makeCards()};
+}
+async function aiError(error){
+  try{const j=await error.context.json();if(j&&j.error)return j.error}catch(e){}
+  if(error&&/Failed to send|fetch/i.test(error.message||''))return navigator.onLine?'Could not reach the AI service. If this keeps happening, the make-cards function may not be deployed yet.':'You’re offline. AI cards need the internet.';
+  return 'Something went wrong making the cards. Try again.';
+}
+async function makeCards(){
+  const text=(view.aiText||'').slice(0,AI_MAX).trim();if(!text||view.ai||!aiReady())return;
+  const parts=splitNotes(text),amount=view.aiAmt||'normal',me=view;
+  const run=view.ai={msg:parts.length>1?`Reading part 1 of ${parts.length}…`:'Reading your notes…',stop:false};
+  view.err=null;render();
+  const got=[],seen=new Set();let title='',failed=null;
+  for(let i=0;i<parts.length;i++){
+    if(run.stop)break;
+    run.msg=parts.length>1?`Reading part ${i+1} of ${parts.length}… ${got.length} card${got.length===1?'':'s'} so far`:'Reading your notes… this takes a few seconds';
+    if(view===me&&view.tab==='ai'&&!view.imp)render();
+    const {data,error}=await store.sb.functions.invoke('make-cards',{body:{text:parts[i],amount,part:parts.length>1?`part ${i+1} of ${parts.length}`:''}});
+    if(error||!data||!Array.isArray(data.cards)){failed=error?await aiError(error):'The AI sent back no cards. Try again.';break}
+    if(!title&&data.title)title=data.title;
+    for(const c of data.cards){const k=cardKey(c.front,c.back);if(!seen.has(k)){seen.add(k);got.push(c)}}
+  }
+  if(view!==me)return; // left the screen
+  view.ai=null;
+  if(!got.length){view.err=failed||(run.stop?null:'The AI didn’t find anything to make cards from. Try pasting more of your notes.');render();return}
+  if(failed)toast(`Stopped early: ${failed} Showing the ${got.length} cards made so far.`);
+  setImp({cards:got,source:'ai'},'',view.aiName||title||'Cards from my notes');
 }
 
 function limitsDlg(d){

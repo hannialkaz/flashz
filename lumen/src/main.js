@@ -470,7 +470,7 @@ function browse(){
   <form class="addf" id="addf">
     <div><label for="af">Front</label><textarea id="af" placeholder="Question or word" required></textarea></div>
     <div><label for="ab">Back</label><textarea id="ab" placeholder="Answer" required></textarea></div>
-    <div class="row"><span class="hint">Use **bold**, *italic* and \`code\`. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> adds.</span><button class="btn pri" type="submit">Add card</button></div>
+    <div class="row"><span class="hint">Use **bold**, *italic* and \`code\`. <span class="keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> adds.</span></span><button class="btn pri" type="submit">Add card</button></div>
   </form>
   <div class="tb"><input type="search" id="q" placeholder="Search ${all.length} card${all.length===1?'':'s'}" value="${esc(view.q||'')}" autocomplete="off"><button class="btn" id="imp" type="button">Import</button><button class="btn" id="exp" type="button">Copy all</button></div>
   ${list.length?`<div class="list">${list.map(c=>`<button class="item" data-id="${esc(c.id)}" type="button"><span class="f">${esc(c.front.replace(/\n/g,' '))}</span><span class="b">${esc(c.back.replace(/\n/g,' '))}</span><span class="d st-${esc(c.state)}">${dueTxt(c)}</span></button>`).join('')}</div>`:`<div class="empty">${q?'No cards match that search.':'No cards yet. Add your first one above, or import a list.'}</div>`}
@@ -546,7 +546,7 @@ function importView(){
     app.innerHTML=head+impTabs()+`
     <label class="drop${view.busy?' busy':''}" id="drop" for="ifile">
       <span class="drop-ic" aria-hidden="true"><i></i><i></i></span>
-      <b>${view.busy?esc(view.busy):'Drop a file here, or choose one'}</b>
+      <b>${view.busy?esc(view.busy):(matchMedia('(pointer:coarse)').matches?'Choose a file':'Drop a file here, or choose one')}</b>
       <span>Anki decks (.apkg), spreadsheets (.xlsx, .csv) and text files (.txt)</span>
       <input type="file" id="ifile" accept=".apkg,.colpkg,.csv,.tsv,.txt,.md,.xlsx,text/plain,text/csv" hidden>
     </label>

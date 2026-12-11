@@ -5,9 +5,9 @@
       "name": "lumen-preview",
       "runtimeExecutable": "/Users/office-air-teal/.local/node/bin/node",
       "runtimeArgs": [
-        "lumen/node_modules/vite/bin/vite.js",
+        "/Users/office-air-teal/Desktop/Flashs/lumen/node_modules/vite/bin/vite.js",
         "preview",
-        "lumen",
+        "/Users/office-air-teal/Desktop/Flashs/lumen",
         "--port",
         "4173",
         "--strictPort"
@@ -18,9 +18,9 @@
       "name": "lumen-preview-2",
       "runtimeExecutable": "/Users/office-air-teal/.local/node/bin/node",
       "runtimeArgs": [
-        "lumen/node_modules/vite/bin/vite.js",
+        "/Users/office-air-teal/Desktop/Flashs/lumen/node_modules/vite/bin/vite.js",
         "preview",
-        "lumen",
+        "/Users/office-air-teal/Desktop/Flashs/lumen",
         "--port",
         "4174",
         "--strictPort"
@@ -31,8 +31,8 @@
       "name": "lumen-dev",
       "runtimeExecutable": "/Users/office-air-teal/.local/node/bin/node",
       "runtimeArgs": [
-        "lumen/node_modules/vite/bin/vite.js",
-        "lumen",
+        "/Users/office-air-teal/Desktop/Flashs/lumen/node_modules/vite/bin/vite.js",
+        "/Users/office-air-teal/Desktop/Flashs/lumen",
         "--port",
         "5173"
       ],

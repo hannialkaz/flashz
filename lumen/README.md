@@ -45,14 +45,13 @@ Without Supabase settings the app runs with options 1 and 2 only.
 
 Consider turning on CAPTCHA in Supabase (Authentication → Attack Protection) if the site gets busy, since anonymous sign-ins let anyone create an account.
 
-## Sign-in page (Google, Microsoft, email)
+## Sign-in page (Google, email)
 
 With Supabase set up, new visitors see a sign-in page first. People who already use the app go straight in, and "Continue without an account" keeps the old no-account option.
 
 - **Email** works as soon as Supabase is set up. Supabase's built-in email sender only delivers to members of your Supabase organization and sends just a few emails an hour, so before real users sign up, add your own email service under **Authentication → Emails → SMTP Settings** (Resend, Postmark, Brevo and others work).
-- **Google** and **Microsoft** buttons say "isn't switched on yet" until you turn them on:
+- The **Google** button says "isn't switched on yet" until you turn it on:
   - **Google:** in Google Cloud Console, go to **APIs & Services → Credentials → Create credentials → OAuth client ID** (type "Web application"). Add `https://<your-project>.supabase.co/auth/v1/callback` as an authorized redirect URI. Paste the client ID and secret into Supabase under **Authentication → Sign In / Providers → Google**.
-  - **Microsoft:** in the Azure portal, go to **Microsoft Entra ID → App registrations → New registration**. Choose "Accounts in any organizational directory and personal Microsoft accounts" and set the redirect URI (Web) to the same Supabase callback. Under **Certificates & secrets**, make a client secret. Paste the Application (client) ID and the secret **Value** into Supabase under **Authentication → Sign In / Providers → Azure**.
 
 ## AI cards from notes (OpenRouter)
 

@@ -266,8 +266,8 @@ function dueTxt(c){
 
 /* ---------- views ---------- */
 function go(v){view=v;undo=v.name==='study'?undo:[];render();window.scrollTo(0,0)}
-function render(){({home,study,browse,progress,import:importView,login,loading})[view.name]();seal.sync(view.name==='import'&&!!view.ai)}
-/* ---------- tiny seal game in the corner while AI cards are being made ---------- */
+function render(){({home,study,browse,progress,import:importView,login,loading})[view.name]();seal.sync(view.name==='import'&&view.tab==='ai'&&!view.imp,view.name==='import'&&!!view.imp)}
+/* ---------- tiny seal game in the corner of the Make cards from notes screen ---------- */
 const seal=(()=>{
   const W=240,H=96,SEA=70,SX=34;
   let box=null,cv=null,x=null,raf=0,last=0,st='idle',t=0,y=0,vy=0,spd=0,dist=0,best=0,bergs=[],gap=0,hidden=false,bye=0;
@@ -331,12 +331,13 @@ const seal=(()=>{
     if(msg)x.fillText(msg,8,7);
   }
   function stop(){cancelAnimationFrame(raf);clearTimeout(bye);bye=0;if(box)box.remove();document.body.classList.remove('seal-on');st='idle'}
-  return {sync(on){
+  return {sync(on,done){
     if(on){if(bye){clearTimeout(bye);bye=0}
       if(hidden||(box&&box.isConnected))return;
       if(!box)build();document.body.appendChild(box);document.body.classList.add('seal-on');st='idle';reset();draw();return}
     hidden=false;
     if(!box||!box.isConnected||bye)return;
+    if(!done)return stop();
     cancelAnimationFrame(raf);bye=setTimeout(stop,1600);draw();
   }};
 })();

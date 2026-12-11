@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
 
   const key = Deno.env.get('OPENROUTER_API_KEY');
   if (!key) return reply({ error: 'AI cards are not set up yet: the OpenRouter key is missing on the server.' }, 503);
-  const model = Deno.env.get('OPENROUTER_MODEL') || DEFAULT_MODEL;
+  const model = (Deno.env.get('OPENROUTER_MODEL') || '').trim() || DEFAULT_MODEL;
 
   let body: { text?: unknown; amount?: unknown; part?: unknown };
   try { body = await req.json(); } catch { return reply({ error: 'Bad request.' }, 400); }
@@ -98,7 +98,10 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       model,
       temperature: 0.2,
-      max_tokens: 8000,
+      // Some models (Sonnet 5.5) always think first, and the thinking counts toward max_tokens.
+      // Keep the thinking short and leave plenty of room for the cards themselves.
+      max_tokens: 16000,
+      reasoning: { effort: 'low', exclude: true },
       response_format: { type: 'json_schema', json_schema: SCHEMA },
       messages: [
         { role: 'system', content: SYSTEM },
@@ -120,9 +123,17 @@ Deno.serve(async (req) => {
     return reply({ error: msg[res.status] || `The AI service returned an error (${res.status}). Try again.` }, 502);
   }
 
-  const out = await res.json();
-  const content = out?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string') return reply({ error: 'The AI sent back an empty answer. Try again.' }, 502);
+  const out = await res.json().catch(() => null);
+  const choice = out?.choices?.[0];
+  let content = choice?.message?.content;
+  if (Array.isArray(content)) content = content.map((p: { text?: unknown }) => (typeof p?.text === 'string' ? p.text : '')).join('');
+  if (typeof content !== 'string' || !content.trim()) {
+    const why = out?.error?.message || choice?.error?.message || '';
+    console.error('Empty AI reply', model, choice?.finish_reason, JSON.stringify(out).slice(0, 800));
+    if (why) return reply({ error: `The AI service said: ${String(why).slice(0, 200)}` }, 502);
+    if (choice?.finish_reason === 'length') return reply({ error: 'The AI ran out of room before writing the cards. Try a shorter part of your notes.' }, 502);
+    return reply({ error: `The AI (${model}) sent back an empty answer. Try again.` }, 502);
+  }
   try {
     const r = parseCards(content);
     return reply({ ...r, model });

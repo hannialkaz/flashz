@@ -550,7 +550,7 @@ function doImport(){
 /* ---------- AI cards: notes or a study guide go to the make-cards Edge Function (OpenRouter) ---------- */
 function impTabs(){return `<div class="seg imp-tabs" role="tablist"><button type="button" role="tab" data-tab="file" aria-selected="${view.tab!=='ai'}">File or list</button><button type="button" role="tab" data-tab="ai" aria-selected="${view.tab==='ai'}">Notes, with AI</button></div>`}
 function tabsWire(){app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(view.ai)return;view.tab=b.dataset.tab;view.err=null;render()})}
-const AI_PART=12000,AI_MAX=150000;
+const AI_PART=12000,AI_MAX=150000,AI_AT_ONCE=3; // parts sent to the AI at the same time
 function splitNotes(t){
   const parts=[];let cur='';
   const push=x=>{if(x.trim())parts.push(x.trim())};
@@ -609,15 +609,22 @@ async function aiError(error){
 async function makeCards(){
   const text=(view.aiText||'').slice(0,AI_MAX).trim();if(!text||view.ai||!aiReady())return;
   const parts=splitNotes(text),amount=view.aiAmt||'normal',me=view;
-  const run=view.ai={msg:parts.length>1?`Reading part 1 of ${parts.length}…`:'Reading your notes…',stop:false};
+  const run=view.ai={msg:parts.length>1?`Reading ${parts.length} parts…`:'Reading your notes… this takes a few seconds',stop:false};
   view.err=null;render();
-  const got=[],seen=new Set();let title='',failed=null;
-  for(let i=0;i<parts.length;i++){
-    if(run.stop)break;
-    run.msg=parts.length>1?`Reading part ${i+1} of ${parts.length}… ${got.length} card${got.length===1?'':'s'} so far`:'Reading your notes… this takes a few seconds';
-    if(view===me&&view.tab==='ai'&&!view.imp)render();
-    const {data,error}=await store.sb.functions.invoke('make-cards',{body:{text:parts[i],amount,part:parts.length>1?`part ${i+1} of ${parts.length}`:''}});
-    if(error||!data||!Array.isArray(data.cards)){failed=error?await aiError(error):'The AI sent back no cards. Try again.';break}
+  // Several parts go to the AI at once (AI_AT_ONCE); cards are put back in the notes' order at the end.
+  const res=new Array(parts.length);let next=0,done=0,made=0,failed=null;
+  const show=()=>{if(parts.length<2)return;run.msg=`Reading ${parts.length} parts… ${done} done, ${made} card${made===1?'':'s'} so far`;if(view===me&&view.tab==='ai'&&!view.imp)render()};
+  const worker=async()=>{
+    while(next<parts.length&&!run.stop&&!failed){
+      const i=next++;
+      const {data,error}=await store.sb.functions.invoke('make-cards',{body:{text:parts[i],amount,part:parts.length>1?`part ${i+1} of ${parts.length}`:''}});
+      if(error||!data||!Array.isArray(data.cards)){if(!failed)failed=error?await aiError(error):'The AI sent back no cards. Try again.';return}
+      res[i]=data;done++;made+=data.cards.length;show();
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(AI_AT_ONCE,parts.length)},worker));
+  const got=[],seen=new Set();let title='';
+  for(const data of res){if(!data)continue;
     if(!title&&data.title)title=data.title;
     for(const c of data.cards){const k=cardKey(c.front,c.back);if(!seen.has(k)){seen.add(k);got.push(c)}}
   }

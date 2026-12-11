@@ -31,6 +31,7 @@ let sample=false,view={name:'home'},undo=[];
 /* ---------- storage: IndexedDB on this device, optional Supabase backup ---------- */
 const idb=new Dexie('lumen');
 idb.version(1).stores({decks:'id,dirty',cards:'id,deck,dirty',meta:'k'});
+const HOME=location.origin+import.meta.env.BASE_URL;
 const SB_URL=import.meta.env.VITE_SUPABASE_URL,SB_KEY=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY||import.meta.env.VITE_SUPABASE_ANON_KEY;
 const strip=o=>{const {dirty,...r}=o;return r};
 const store={mode:'device',sb:null,user:null,pending:0,state:'off',t:null,syncing:null,persisted:false,
@@ -185,9 +186,9 @@ function accountDlg(){
     <label>Email<input type="email" id="em" autocomplete="email" required placeholder="you@example.com" style="background:var(--bk);border:2px solid var(--line);border-radius:16px;padding:10px 14px;min-height:44px;font-size:16px"></label>
     <div class="drow"><button class="btn ghost left" type="button" id="si">I already have an account</button><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save my cards</button></div>`,
   ()=>{const v=$('#em').value.trim();if(!v)return false;
-    store.sb.auth.updateUser({email:v},{emailRedirectTo:location.origin}).then(({error})=>toast(error?error.message:'Check your inbox and tap the link to confirm.'));});
+    store.sb.auth.updateUser({email:v},{emailRedirectTo:HOME}).then(({error})=>toast(error?error.message:'Check your inbox and tap the link to confirm.'));});
   $('#si').onclick=()=>{const v=$('#em').value.trim();if(!v){toast('Type your email first');return}
-    store.sb.auth.signInWithOtp({email:v,options:{emailRedirectTo:location.origin,shouldCreateUser:false}}).then(({error})=>{toast(error?error.message:'Check your inbox for a sign-in link.');if(!error)dlg.close()})};
+    store.sb.auth.signInWithOtp({email:v,options:{emailRedirectTo:HOME,shouldCreateUser:false}}).then(({error})=>{toast(error?error.message:'Check your inbox for a sign-in link.');if(!error)dlg.close()})};
 }
 
 /* ---------- sample content, kept in memory until the first change ---------- */
@@ -869,7 +870,7 @@ function login(){
     const p=b.dataset.p;
     if(store.providers&&!store.providers[p]){toast(`${PNAME[p]} sign-in isn’t switched on yet.`);return}
     b.disabled=true;
-    const {error}=await store.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+'/',scopes:p==='azure'?'email':undefined}});
+    const {error}=await store.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:HOME,scopes:p==='azure'?'email':undefined}});
     if(error){b.disabled=false;toast(error.message)}
   });
   $('#guest').onclick=async()=>{
@@ -884,7 +885,7 @@ function emailForm(){
   box.innerHTML=`<form class="gate-email" id="lf"><label class="sr" for="lem">Email</label><input type="email" id="lem" autocomplete="email" required placeholder="you@example.com"><button class="btn pri" type="submit">Email me a sign-in link</button></form>`;
   $('#lf').onsubmit=async e=>{e.preventDefault();
     const v=$('#lem').value.trim(),b=$('#lf button');if(!v)return;b.disabled=true;b.textContent='Sending…';
-    const {error}=await store.sb.auth.signInWithOtp({email:v,options:{emailRedirectTo:location.origin+'/'}});
+    const {error}=await store.sb.auth.signInWithOtp({email:v,options:{emailRedirectTo:HOME}});
     if(error){b.disabled=false;b.textContent='Email me a sign-in link';toast(error.message);return}
     box.innerHTML=`<div class="sent" role="status"><b>Check your inbox</b><span>We sent a sign-in link to ${esc(v)}. Open it on this device and you’ll be signed in.</span><button class="linkbtn" type="button" id="lagain">Use a different email</button></div>`;
     $('#lagain').onclick=emailForm;

@@ -832,7 +832,14 @@ $('#home').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')go({name:'
 $('#nav-add').onclick=()=>{const d=view.deck||(decks[0]&&decks[0].id);if(!d){go({name:'home'});toast('Create a deck first');return}go({name:'browse',deck:d,adding:true})};
 $('#nav-prog').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')go({name:'progress'})};
 $('#nav-imp').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')importDlg(view.deck)};
-initMusic({toast});
+initMusic({toast,async search(q,source){
+  if(!store.sb)throw new Error('Search needs the Flashz account service, which isn’t set up for this copy. Paste a link instead.');
+  if(!store.user)throw new Error('Sign in or continue as a guest to search for music.');
+  if(!navigator.onLine)throw new Error('You’re offline. Music search needs the internet.');
+  const {data,error}=await store.sb.functions.invoke('music-search',{body:{q,source}});
+  if(error){let m='';try{const j=await error.context.json();m=j&&j.error}catch(e){}
+    throw new Error(m||(/Failed to send|fetch/i.test(error.message||'')?'Couldn’t reach music search. The music-search function may not be set up yet.':'Search didn’t work. Try again.'))}
+  return (data&&data.items)||[]}});
 document.addEventListener('keydown',e=>{
   if(view.name!=='study'||dlg.open||(e.target.closest&&e.target.closest('input,textarea,select'))||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key===' '||e.key==='Enter'){if(!view.card)return;e.preventDefault();if(!view.shown)reveal();else answer(3)}

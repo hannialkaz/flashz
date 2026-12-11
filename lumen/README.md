@@ -65,6 +65,18 @@ With Supabase set up, new visitors see a sign-in page first. People who already 
 
 The key stays on Supabase's server and never reaches the browser. Long notes are split into parts of about 12,000 characters (up to 150,000 characters in all). Anonymous guests can use it too, so before the site goes public, consider a daily limit per person.
 
+## Music panel
+
+The 🎵 button opens a panel that plays Spotify or YouTube Music. Pasting a link works with no setup. Searching goes through the `music-search` Supabase Edge Function, which needs keys from Spotify and Google. It needs cloud backup (above) set up, and the person signed in or continuing as a guest.
+
+1. **Spotify:** at developer.spotify.com/dashboard, create an app (any name; redirect URI `https://hannialkaz.github.io/flashz/`; tick **Web API**). Open its **Settings** to see the **Client ID** and **Client secret**.
+2. **YouTube:** in Google Cloud Console (project FLASHZ), go to **APIs & Services → Library**, find **YouTube Data API v3** and click **Enable**. Then **Credentials → Create credentials → API key**. Edit the key and, under **API restrictions**, choose **Restrict key** and pick only **YouTube Data API v3**. (Don't add a website restriction: the key is used from Supabase's server, not the website.)
+3. In Supabase, go to **Edge Functions → Secrets** and add `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` and `YOUTUBE_API_KEY`. Either service can be left out; its tab then says search isn't set up.
+4. In Supabase, open the **SQL Editor** and run the `music_search_cache` part at the end of `supabase/schema.sql`. This keeps search answers for a day. Search works without it, but YouTube's allowance runs out sooner.
+5. Deploy the function the same way as `make-cards`: **Edge Functions → Deploy a new function → Via Editor**, name it `music-search`, paste `supabase/functions/music-search/index.ts`, and deploy.
+
+YouTube's free allowance is 10,000 units a day and each search costs 100, so about 100 fresh searches a day for the whole site (repeat searches come from the cache). Each person can make 40 fresh searches an hour.
+
 ## Put it online
 
 Any static host works. The build output is the `dist` folder.

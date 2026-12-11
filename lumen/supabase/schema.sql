@@ -57,3 +57,13 @@ create policy "own stats" on public.stats for all to authenticated using ((selec
 -- Row level security above still limits each person to their own rows.
 revoke all on public.decks, public.cards, public.stats from anon;
 grant select, insert, update, delete on public.decks, public.cards, public.stats to authenticated;
+
+-- Music search answers kept for a day, so YouTube's small daily allowance goes further.
+-- Only the music-search Edge Function (service role) reads and writes it; nobody else can.
+create table if not exists public.music_search_cache (
+  key text primary key,
+  items jsonb not null,
+  at timestamptz not null default now()
+);
+alter table public.music_search_cache enable row level security;
+revoke all on public.music_search_cache from anon, authenticated;

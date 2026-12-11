@@ -35,8 +35,10 @@ function spotify(type,id){
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}catch(e){return{}}}
 function save(o){try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 
-export function initMusic({toast}={}){
-  const st=Object.assign({url:'',recent:[]},load());
+export function initMusic({toast,search}={}){
+  const st=Object.assign({url:'',recent:[],source:'spotify'},load());
+  // Recent used to be a list of links; now each is {url,title,img}.
+  st.recent=(st.recent||[]).map(r=>typeof r==='string'?{url:r,title:r.replace(/^https?:\/\/(www\.)?/,'')}:r).filter(r=>r&&parseMusic(r.url));
   const btn=document.createElement('button');
   btn.type='button';btn.className='btn ghost mu-btn';btn.id='nav-music';
   btn.setAttribute('aria-label','Music');btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','music');
@@ -46,19 +48,31 @@ export function initMusic({toast}={}){
   const box=document.createElement('aside');
   box.id='music';box.className='mu';box.setAttribute('aria-label','Music');box.inert=true;
   box.innerHTML=`<div class="mu-h"><h2>Music</h2><button type="button" class="mu-x" aria-label="Close music">×</button></div>
-<form class="mu-f"><label class="sr" for="mu-in">Spotify or YouTube Music link</label>
-<input id="mu-in" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a Spotify or YouTube Music link">
-<button class="btn pri" type="submit">Play</button></form>
+<div class="mu-src" role="radiogroup" aria-label="Search in">
+<button type="button" role="radio" data-src="spotify">Spotify</button><button type="button" role="radio" data-src="youtube">YouTube</button></div>
+<form class="mu-f" role="search"><label class="sr" for="mu-in">Search for music or paste a link</label>
+<input id="mu-in" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Search or paste a link">
+<button class="btn pri" type="submit">Go</button></form>
+<div class="mu-res" id="mu-res" aria-live="polite"></div>
 <div class="mu-p" id="mu-p"></div>
 <div class="mu-r" id="mu-r"></div>
-<p class="mu-n">Spotify plays full songs if you're signed in to Spotify in this browser, otherwise 30-second previews. YouTube Music links play through YouTube.</p>`;
+<p class="mu-n">Spotify plays full songs if you're signed in to Spotify in this browser, otherwise 30-second previews. YouTube Music plays through YouTube.</p>`;
   document.body.append(box);
-  const inp=box.querySelector('#mu-in'),player=box.querySelector('#mu-p'),rec=box.querySelector('#mu-r');
-  let started=false;
+  const inp=box.querySelector('#mu-in'),player=box.querySelector('#mu-p'),rec=box.querySelector('#mu-r'),res=box.querySelector('#mu-res');
+  const srcBtns=[...box.querySelectorAll('[data-src]')];
+  let started=false,seq=0;
+
+  function setSource(v){
+    st.source=v==='youtube'?'youtube':'spotify';save(st);
+    srcBtns.forEach(b=>{const on=b.dataset.src===st.source;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1});
+  }
+  srcBtns.forEach(b=>{b.onclick=()=>{setSource(b.dataset.src);if(inp.value.trim()&&!parseMusic(inp.value))find(inp.value.trim());else inp.focus()};
+    b.onkeydown=e=>{if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)){e.preventDefault();const o=srcBtns.find(x=>x!==b);setSource(o.dataset.src);o.focus()}}});
+  setSource(st.source);
 
   function show(url){
     const e=parseMusic(url);
-    if(!e){player.innerHTML='<div class="mu-empty">Paste a playlist, album or song link from Spotify or YouTube Music.</div>';player.className='mu-p';btn.classList.remove('on');return}
+    if(!e){player.innerHTML='<div class="mu-empty">Search for a playlist, album or song, or paste a Spotify or YouTube Music link.</div>';player.className='mu-p';btn.classList.remove('on');return}
     player.className='mu-p'+(e.tall?' tall':'')+' '+e.kind;
     player.innerHTML='';
     const f=document.createElement('iframe');
@@ -67,19 +81,41 @@ export function initMusic({toast}={}){
     f.referrerPolicy='strict-origin-when-cross-origin';
     player.append(f);btn.classList.add('on');
   }
+  const row=(it,cls,onclick)=>{
+    const e=parseMusic(it.url),b=document.createElement('button');b.type='button';b.className=cls;
+    b.innerHTML=`${it.img?'<img alt="" loading="lazy" referrerpolicy="no-referrer">':`<i class="${e?e.kind:''}"></i>`}<span><b></b>${it.sub?'<small></small>':''}</span>`;
+    if(it.img)b.querySelector('img').src=it.img;
+    b.querySelector('b').textContent=it.title;if(it.sub)b.querySelector('small').textContent=it.sub;
+    b.title=it.title;b.onclick=onclick;return b;
+  };
   function recent(){
     rec.innerHTML='';
-    const others=st.recent.filter(r=>r!==st.url);
+    const others=st.recent.filter(r=>r.url!==st.url);
     if(!others.length)return;
     const h=document.createElement('span');h.className='mu-rh';h.textContent='Recent';rec.append(h);
-    others.forEach(r=>{const e=parseMusic(r);if(!e)return;
-      const b=document.createElement('button');b.type='button';b.className='mu-ri';
-      b.innerHTML=`<i class="${e.kind}"></i><span></span>`;b.querySelector('span').textContent=r.replace(/^https?:\/\/(www\.)?/,'');
-      b.title=r;b.onclick=()=>use(r);rec.append(b)});
+    others.forEach(r=>rec.append(row(r,'mu-ri',()=>use(r))));
   }
-  function use(url){
-    st.url=url;st.recent=[url,...st.recent.filter(r=>r!==url)].slice(0,5);save(st);
-    inp.value='';show(url);recent();
+  function use(it){
+    if(typeof it==='string')it={url:it,title:it.replace(/^https?:\/\/(www\.)?/,'')};
+    const keep={url:it.url,title:it.title};if(it.img)keep.img=it.img;
+    st.url=it.url;st.recent=[keep,...st.recent.filter(r=>r.url!==it.url)].slice(0,5);save(st);
+    inp.value='';res.innerHTML='';show(it.url);recent();
+  }
+  async function find(q){
+    const my=++seq,source=st.source;
+    res.innerHTML='<div class="mu-msg">Searching…</div>';
+    if(!search){res.innerHTML='<div class="mu-msg">Search isn’t available here. Paste a link instead.</div>';return}
+    try{
+      const items=await search(q,source);if(my!==seq)return;
+      res.innerHTML='';
+      if(!items.length){res.innerHTML=`<div class="mu-msg">Nothing found on ${source==='youtube'?'YouTube':'Spotify'}. Try other words.</div>`;return}
+      const close=document.createElement('button');close.type='button';close.className='mu-rx';close.textContent='Hide results';
+      close.onclick=()=>{res.innerHTML='';inp.focus()};
+      const list=document.createElement('div');list.className='mu-list';
+      items.forEach(it=>list.append(row(it,'mu-it',()=>use(it))));
+      res.append(list,close);
+    }catch(err){if(my!==seq)return;
+      const d=document.createElement('div');d.className='mu-msg err';d.textContent=err&&err.message||'Search didn’t work. Try again.';res.replaceChildren(d)}
   }
   function open(on){
     box.classList.toggle('open',on);box.inert=!on;btn.setAttribute('aria-expanded',String(on));
@@ -89,8 +125,9 @@ export function initMusic({toast}={}){
   }
   box.querySelector('form').onsubmit=ev=>{ev.preventDefault();
     const v=inp.value.trim();if(!v)return;
-    if(!parseMusic(v)){toast&&toast("That isn't a Spotify or YouTube Music link");return}
-    use(v)};
+    if(parseMusic(v)){use(v);return}
+    if(/^(https?:\/\/|spotify:)/i.test(v)){toast&&toast("That link isn't from Spotify or YouTube Music");return}
+    find(v)};
   btn.onclick=()=>open(!box.classList.contains('open'));
   box.querySelector('.mu-x').onclick=()=>open(false);
   addEventListener('keydown',ev=>{if(ev.key==='Escape'&&box.classList.contains('open')&&!document.querySelector('dialog[open]'))open(false)});

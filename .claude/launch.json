@@ -26,6 +26,17 @@
         "--strictPort"
       ],
       "port": 4174
+    },
+    {
+      "name": "lumen-dev",
+      "runtimeExecutable": "/Users/office-air-teal/.local/node/bin/node",
+      "runtimeArgs": [
+        "lumen/node_modules/vite/bin/vite.js",
+        "lumen",
+        "--port",
+        "5173"
+      ],
+      "port": 5173
     }
   ]
 }

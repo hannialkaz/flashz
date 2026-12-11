@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Flashz</title>
-<meta name="claude:search" content="A dark-mode spaced repetition flashcard app, similar to Anki. Make decks, add or import cards, and study them with Again, Hard, Good and Easy ratings that schedule each card's next review. Shows due counts per deck, a study streak, card search and editing, in a flat black-and-white vector style with soft, rounded type, over a faint background of a spinning world globe drawn in tiny dots.">
+<meta name="claude:search" content="A dark-mode spaced repetition flashcard app, similar to Anki. Make decks, add or import cards, and study them with Again, Hard, Good and Easy ratings that schedule each card's next review. Shows due counts per deck, a study streak, daily new-card and review limits per deck, importing Anki .apkg packages, spreadsheets and text files with a preview, a progress page with a study-day heatmap, upcoming-review forecast and how well each deck is learned, card search and editing, in a flat black-and-white vector style with soft, rounded type, over a faint background of a spinning world globe drawn in tiny dots.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap">
 <style>
@@ -147,6 +147,107 @@ dialog label{font-size:13px;color:var(--mute);display:grid;gap:4px}
 }
 @media(max-width:420px){.grades{grid-template-columns:repeat(2,minmax(0,1fr))}.top nav .btn{padding:0 10px}.streak .u{display:none}.streak{padding:0 12px 0 9px}}
 @media(prefers-reduced-motion:reduce){.fc,.idx,.btn,.g{transition:none}.streak.lit{animation:none}}
+/* daily limits */
+input[type=number]{background:var(--bk);border:2px solid var(--line);border-radius:16px;padding:10px 14px;font-size:16px;font-weight:600;min-height:44px;width:100%}
+input[type=number]:focus{outline:none;border-color:var(--wh)}
+dialog label.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--wh);cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--wh);margin:0}
+.lim-v{font-weight:600;color:var(--mute);font-size:13px}
+.done .lim-v{color:#555}
+
+/* progress */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{display:grid;gap:2px;padding:18px 20px;border:2px solid var(--wh);border-radius:24px}
+.tv{font-family:var(--round);font-weight:600;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tl{font-weight:700}
+.ts{font-size:13px;color:var(--mute)}
+.pg{margin-top:48px}
+.pg-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.pg-h h3{font-size:26px}
+.pg-h .hint{margin:0}
+.legend{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.legend i{width:13px;height:13px;border-radius:4px;display:inline-block}
+.legend i:not(:first-child){margin-left:2px}
+.legend i[class^=sg]{margin-left:10px}.legend i[class^=sg]:first-child{margin-left:0}
+.l0{background:#1a1a1a}.l1{background:#4d4d4d}.l2{background:#8c8c8c}.l3{background:#c9c9c9}.l4{background:#fff}
+.hm-scroll{overflow-x:auto;padding-bottom:6px}
+.hm-months,.hm{display:grid;grid-template-columns:repeat(52,15px);gap:3px;width:max-content}
+.hm-months{font-size:12px;color:var(--mute);margin-bottom:4px;height:16px}
+.hm-months span{white-space:nowrap}
+.hm{grid-template-rows:repeat(7,15px)}
+.hm i{border-radius:4px;display:block}
+.hm i[data-tip]:hover{outline:2px solid var(--wh);outline-offset:1px}
+.fcast{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;height:180px;border-bottom:2px solid var(--line)}
+.fb{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;position:relative;height:100%;cursor:default}
+.fb .bar-in{background:var(--wh);border-radius:4px 4px 0 0;min-height:0}
+.fb:hover .bar-in{background:#c9c9c9}
+.fv{text-align:center;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:18px}
+.fx{position:absolute;top:100%;left:0;right:0;text-align:center;font-size:12px;color:var(--mute);padding-top:6px;white-space:nowrap}
+.fcast{margin-bottom:24px}
+.pdl{list-style:none;margin:0;padding:0}
+.pd{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 150px;gap:16px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}
+.pd-n{display:flex;align-items:center;gap:12px}
+.pd-n .deck-n{font-size:19px}
+.pd-bar{display:flex;gap:2px;height:20px}
+.sg{border-radius:4px;min-width:4px}
+.sg-mature{background:#fff}.sg-young{background:#a6a6a6}.sg-learn{background:#5c5c5c}.sg-new{background:var(--bk);box-shadow:inset 0 0 0 2px #5c5c5c}
+.sg-empty{flex:1;border:2px dashed var(--line);border-radius:4px}
+.pd-bar .sg:hover{outline:2px solid var(--wh);outline-offset:1px}
+.pd-v{text-align:right;font-size:14px;color:var(--mute)}
+.pd-v b{font-family:var(--round);font-weight:600;font-size:20px;color:var(--wh)}
+.pd-v small{display:block;font-size:12px}
+#tip{position:fixed;z-index:30;transform:translate(-50%,calc(-100% - 8px));background:var(--wh);color:var(--bk);padding:6px 12px;border-radius:12px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+@media(max-width:760px){
+  .pd{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+  .pd-bar{grid-column:1/-1;grid-row:2}
+  .tiles{grid-template-columns:1fr 1fr}
+  .tile{padding:14px 16px;border-radius:20px}
+  .tv{font-size:30px}
+  .legend{margin-left:0}
+  .fx{font-size:11px}
+}
+@media(max-width:520px){.top nav #nav-imp{display:none}}
+
+/* import */
+.drop{display:grid;justify-items:center;gap:6px;text-align:center;padding:44px 24px;border:3px dashed var(--wh);border-radius:28px;cursor:pointer;transition:background .15s,color .15s}
+.drop b{font-family:var(--round);font-weight:600;font-size:clamp(22px,3.4vw,28px);line-height:1.2}
+.drop>span:not(.drop-ic){color:var(--mute);font-size:15px}
+.drop:hover,.drop.over{background:var(--wh);color:var(--bk)}
+.drop:hover>span:not(.drop-ic),.drop.over>span:not(.drop-ic){color:#555}
+.drop.busy{pointer-events:none;border-style:solid}
+.drop:focus-within{outline:3px solid var(--wh);outline-offset:3px}
+.drop-ic{position:relative;width:64px;height:48px;margin-bottom:10px}
+.drop-ic i{position:absolute;inset:0;border-radius:12px;border:3px solid currentColor;background:var(--bk);transform:rotate(-9deg)}
+.drop-ic i+i{background:currentColor;transform:translate(9px,-7px) rotate(4deg)}
+.drop:hover .drop-ic i,.drop.over .drop-ic i{background:var(--wh)}.drop:hover .drop-ic i+i,.drop.over .drop-ic i+i{background:var(--bk)}
+.drop.busy .drop-ic{animation:bob 1s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-6px)}}
+.imp-err{margin:14px 0 0;padding:12px 16px;border:2px solid var(--wh);border-radius:16px;font-size:15px}
+.paste{display:grid;gap:10px}
+.paste .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.imp-h{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.imp-h h3{font-size:30px}
+.imp-h .hint{margin:4px 0 0}
+.imp-h .btn{margin-left:auto}
+.imp-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:22px}
+.imp-o fieldset{margin:0;padding:16px 18px;border:2px solid var(--line);border-radius:20px;display:grid;gap:10px;align-content:start}
+.imp-o legend{font-size:13px;color:var(--mute);padding:0 6px}
+label.chk{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;flex-wrap:wrap}
+label.chk .hint{margin:0;flex-basis:100%;padding-left:32px;margin-top:-6px}
+.chk input{width:22px;height:22px;accent-color:var(--wh);margin:0;flex:none}
+.imp-deck{display:grid;gap:8px}
+.imp-tb{align-items:center}
+.imp-tb .hint{flex:1 1 220px}
+.irow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;border-top:2px solid var(--line)}
+.irow input{width:22px;height:22px;accent-color:var(--wh);margin:0 auto;cursor:pointer}
+.irow .item{border-top:0}
+.irow.off .item{opacity:.4}
+.ilist{content-visibility:auto}
+.imp-go{position:sticky;bottom:0;padding:16px 0 calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bk) 30%);display:flex;justify-content:flex-end;margin-top:8px;z-index:2}
+.imp-go .btn{min-height:54px;padding:0 28px;font-size:17px}
+@media(max-width:760px){.imp-go .btn{width:100%}.imp-h .btn{margin-left:0}}
+
 </style>
 </head>
 <body>
@@ -154,6 +255,7 @@ dialog label{font-size:13px;color:var(--mute);display:grid;gap:4px}
 <header class="top"><div class="wrap">
   <button class="logo" id="home" type="button"><i></i>Flashz</button>
   <nav>
+    <button class="btn ghost" id="nav-prog" type="button">Progress</button>
     <button class="btn ghost" id="nav-add" type="button">Add card</button>
     <button class="btn ghost" id="nav-imp" type="button">Import</button>
   </nav>
@@ -178,7 +280,8 @@ const dayKey=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+pad
 const sod=()=>{const d=new Date();d.setHours(0,0,0,0);return +d};
 const eod=()=>sod()+DAY-1;
 
-let decks=[],cards=[],stats={days:{},newToday:{date:'',by:{}},seeded:false};
+const freshStats=()=>({days:{},right:{},newToday:{date:'',by:{}},revToday:{date:'',by:{}},seeded:false});
+let decks=[],cards=[],stats=freshStats();
 let sample=false,view={name:'home'},undo=[];
 
 /* ---------- storage: private cloud rows when available, this browser otherwise ---------- */
@@ -227,26 +330,32 @@ function loadSamples(){
       cards.push(c);
     });
   });
-  for(let i=1;i<60;i++){if(Math.random()<.55)stats.days[dayKey(now-i*DAY)]=Math.round(Math.random()*45+3)}
+  for(let i=1;i<200;i++){if(Math.random()<(i<60?.6:.35)){const k=dayKey(now-i*DAY),n=Math.round(Math.random()*45+3);stats.days[k]=n;stats.right[k]=Math.round(n*(.72+Math.random()*.22))}}
   sample=true;
 }
 function touch(){
-  if(!sample)return;sample=false;stats.seeded=true;stats.days={};
+  if(!sample)return;sample=false;stats.seeded=true;stats.days={};stats.right={};
   decks.forEach(d=>store.put('decks',d));cards.forEach(c=>store.put('cards',c));store.stats();
 }
 
 /* ---------- scheduler (SM-2 style, like Anki) ---------- */
-function newLeft(did){const n=stats.newToday;return Math.max(0,NEW_PER_DAY-(n.date===dayKey()?(n.by[did]||0):0))}
+const deckOf=id=>decks.find(d=>d.id===id);
+const newLim=d=>d&&Number.isFinite(d.newPerDay)?d.newPerDay:NEW_PER_DAY;
+const revLim=d=>d&&Number.isFinite(d.revPerDay)?d.revPerDay:Infinity;
+function doneToday(key,did){const n=stats[key];return n&&n.date===dayKey()?(n.by[did]||0):0}
+function bump(key,did,by){const t=dayKey();if(!stats[key]||stats[key].date!==t)stats[key]={date:t,by:{}};stats[key].by[did]=Math.max(0,(stats[key].by[did]||0)+by)}
+function newLeft(did){return Math.max(0,newLim(deckOf(did))-doneToday('newToday',did))}
+function revLeft(did){return Math.max(0,revLim(deckOf(did))-doneToday('revToday',did))}
 function counts(did){
   let nw=0,lr=0,rv=0;const e=eod();
   for(const c of cards){if(c.deck!==did)continue;
     if(c.state==='new')nw++;else if(c.state==='review'){if(c.due<=e)rv++}else if(c.due<=e)lr++}
-  return {nw:Math.min(nw,newLeft(did)),lr,rv,total:cards.filter(c=>c.deck===did).length};
+  return {nw:Math.min(nw,newLeft(did)),lr,rv:Math.min(rv,revLeft(did)),allNew:nw,allRev:rv,total:cards.filter(c=>c.deck===did).length};
 }
 function nextCard(did){
   const now=Date.now(),pool=cards.filter(c=>c.deck===did),byDue=(a,b)=>a.due-b.due;
   const lrn=pool.filter(c=>(c.state==='learn'||c.state==='relearn')&&c.due<=now).sort(byDue);if(lrn[0])return lrn[0];
-  const rev=pool.filter(c=>c.state==='review'&&c.due<=eod()).sort(byDue);if(rev[0])return rev[0];
+  if(revLeft(did)>0){const rev=pool.filter(c=>c.state==='review'&&c.due<=eod()).sort(byDue);if(rev[0])return rev[0]}
   if(newLeft(did)>0){const nw=pool.filter(c=>c.state==='new').sort((a,b)=>a.created-b.created);if(nw[0])return nw[0]}
   return pool.filter(c=>(c.state==='learn'||c.state==='relearn')&&c.due<=now+20*MIN).sort(byDue)[0]||null;
 }
@@ -282,7 +391,7 @@ function dueTxt(c){
 
 /* ---------- views ---------- */
 function go(v){view=v;undo=v.name==='study'?undo:[];render();window.scrollTo(0,0)}
-function render(){({home,study,browse})[view.name]()}
+function render(){({home,study,browse,progress,import:importView})[view.name]()}
 
 function streakDays(){let n=0;for(let i=(stats.days[dayKey()]?0:1);;i++){if(stats.days[dayKey(Date.now()-i*DAY)])n++;else break}return n}
 let lastLit=null;
@@ -301,7 +410,7 @@ function home(){
     const k=counts(d.id),w=k.lr+k.rv+k.nw;due+=k.lr+k.rv;nw+=k.nw;if(w>bestN){bestN=w;best=d}
     const n=(v,cl,l)=>`<span class="n ${v?cl:'z'}" title="${l}">${v}</span>`;
     return `<li class="lrow">
-      <div class="dn"><span class="tab" style="--c:${esc(d.color)}"></span><div><button class="deck-n" data-study="${esc(d.id)}" type="button">${esc(d.name)}</button><small>${k.total} card${k.total===1?'':'s'}</small></div></div>
+      <div class="dn"><span class="tab" style="--c:${esc(d.color)}"></span><div><button class="deck-n" data-study="${esc(d.id)}" type="button">${esc(d.name)}</button><small>${k.total} card${k.total===1?'':'s'}${newLim(d)!==NEW_PER_DAY||Number.isFinite(revLim(d))?` · ${newLim(d)} new a day`:''}</small></div></div>
       ${n(k.nw,'c-new','New')}${n(k.lr,'c-lrn','Learning')}${n(k.rv,'c-rev','Review')}
       <div class="acts"><button class="btn ghost" data-browse="${esc(d.id)}" type="button">Cards</button><button class="btn${w?' pri':''}" data-study="${esc(d.id)}" type="button">Study</button></div></li>`}).join('');
   const total=due+nw,next=best?nextCard(best.id):null;
@@ -345,10 +454,12 @@ function study(){
   if(!c){
     const later=cards.filter(x=>x.deck===d.id&&x.state!=='new'&&x.state!=='review'&&x.due<=eod()).sort((a,b)=>a.due-b.due)[0];
     const nextRev=cards.filter(x=>x.deck===d.id&&x.state==='review').sort((a,b)=>a.due-b.due)[0];
-    const msg=later?`Some learning cards come back in ${span(later)}.`:nextRev?`Next review ${dueTxt(nextRev).toLowerCase()}.`:k.total?'All caught up.':'This deck has no cards yet.';
+    const capN=k.allNew>0&&newLeft(d.id)===0,capR=k.allRev>0&&revLeft(d.id)===0;
+    const capped=capN||capR?`You’ve hit today’s limit${capN&&capR?'s':''}: ${[capN&&`${newLim(d)} new card${newLim(d)===1?'':'s'}`,capR&&`${revLim(d)} review${revLim(d)===1?'':'s'}`].filter(Boolean).join(' and ')}. ${[capN&&`${k.allNew} new`,capR&&`${k.allRev} due for review`].filter(Boolean).join(' and ')} still waiting.`:'';
+    const msg=capped||(later?`Some learning cards come back in ${span(later)}.`:nextRev?`Next review ${dueTxt(nextRev).toLowerCase()}.`:k.total?'All caught up.':'This deck has no cards yet.');
     app.innerHTML=head+`<div class="done ruled"><span class="hd">${esc(d.name)}</span><h2>${k.total?'Done for now':'Empty deck'}</h2><p>${esc(msg)}</p>
-      <div class="tools">${undo.length?'<button class="btn" id="undo" type="button">Undo last answer</button>':''}<button class="btn" data-browse="${esc(d.id)}" type="button">${k.total?'Browse cards':'Add cards'}</button><button class="btn pri" id="back2" type="button">Back to decks</button></div></div>`;
-    $('#back2').onclick=()=>go({name:'home'});
+      <div class="tools">${undo.length?'<button class="btn" id="undo" type="button">Undo last answer</button>':''}${capped?'<button class="btn" id="lim" type="button">Change daily limits</button>':''}<button class="btn" data-browse="${esc(d.id)}" type="button">${k.total?'Browse cards':'Add cards'}</button><button class="btn pri" id="back2" type="button">Back to decks</button></div></div>`;
+    $('#back2').onclick=()=>go({name:'home'});if($('#lim'))$('#lim').onclick=()=>limitsDlg(d);
   }else{
     const btns=[1,2,3,4].map(g=>`<button class="g k${g}" data-g="${g}" type="button">${['Again','Hard','Good','Easy'][g-1]}<small>${span(schedule(c,g))} <kbd>${g}</kbd></small></button>`).join('');
     app.innerHTML=head+`<div class="stage"><article class="fc${view.shown?' flip':''}" id="fc" aria-live="polite">
@@ -368,17 +479,20 @@ function study(){
 function reveal(){view.shown=true;const fc=$('#fc');fc.classList.add('flip');setTimeout(()=>{if(view.name==='study'&&view.shown)study()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:420)}
 function answer(g){
   const c=view.card;if(!c||!view.shown)return;touch();
-  const prev={...c},wasNew=c.state==='new';
+  const prev={...c},wasNew=c.state==='new',wasRev=c.state==='review';
   Object.assign(c,schedule(c,g));
   const t=dayKey();stats.days[t]=(stats.days[t]||0)+1;
-  if(wasNew){if(stats.newToday.date!==t)stats.newToday={date:t,by:{}};stats.newToday.by[c.deck]=(stats.newToday.by[c.deck]||0)+1}
-  undo.push({prev,wasNew,day:t});if(undo.length>30)undo.shift();
+  stats.right=stats.right||{};if(g>1)stats.right[t]=(stats.right[t]||0)+1;
+  if(wasNew)bump('newToday',c.deck,1);if(wasRev)bump('revToday',c.deck,1);
+  undo.push({prev,wasNew,wasRev,right:g>1,day:t});if(undo.length>30)undo.shift();
   store.put('cards',c);store.stats();view.card=null;view.shown=false;study();
 }
 function doUndo(){
   const u=undo.pop();if(!u)return;const c=cards.find(x=>x.id===u.prev.id);if(!c)return;
   Object.assign(c,u.prev);stats.days[u.day]=Math.max(0,(stats.days[u.day]||1)-1);
-  if(u.wasNew&&stats.newToday.date===u.day)stats.newToday.by[c.deck]=Math.max(0,(stats.newToday.by[c.deck]||1)-1);
+  if(u.right&&stats.right)stats.right[u.day]=Math.max(0,(stats.right[u.day]||1)-1);
+  if(u.wasNew&&stats.newToday.date===u.day)bump('newToday',c.deck,-1);
+  if(u.wasRev&&stats.revToday&&stats.revToday.date===u.day)bump('revToday',c.deck,-1);
   store.put('cards',c);store.stats();view.card=c;view.shown=false;study();toast('Answer undone');
 }
 
@@ -394,7 +508,7 @@ function browse(){
   </form>
   <div class="tb"><input type="search" id="q" placeholder="Search ${all.length} card${all.length===1?'':'s'}" value="${esc(view.q||'')}" autocomplete="off"><button class="btn" id="imp" type="button">Import</button><button class="btn" id="exp" type="button">Copy all</button></div>
   ${list.length?`<div class="list">${list.map(c=>`<button class="item" data-id="${esc(c.id)}" type="button"><span class="f">${esc(c.front.replace(/\n/g,' '))}</span><span class="b">${esc(c.back.replace(/\n/g,' '))}</span><span class="d st-${esc(c.state)}">${dueTxt(c)}</span></button>`).join('')}</div>`:`<div class="empty">${q?'No cards match that search.':'No cards yet. Add your first one above, or import a list.'}</div>`}
-  <div class="danger-zone"><button class="btn ghost" id="ren" type="button">Rename deck</button><button class="btn ghost danger" id="deld" type="button">Delete deck</button><span id="confirm"></span></div>`;
+  <div class="danger-zone"><button class="btn" id="lim" type="button">Daily limits <span class="lim-v">${newLim(d)} new · ${Number.isFinite(revLim(d))?revLim(d)+' review'+(revLim(d)===1?'':'s'):'no review limit'}</span></button><button class="btn ghost" id="ren" type="button">Rename deck</button><button class="btn ghost danger" id="deld" type="button">Delete deck</button><span id="confirm"></span></div>`;
   $('#back').onclick=()=>go({name:'home'});
   $('#go').onclick=()=>go({name:'study',deck:d.id});
   const af=$('#af'),ab=$('#ab');
@@ -407,6 +521,7 @@ function browse(){
   $('#imp').onclick=()=>importDlg(d.id);
   $('#exp').onclick=async()=>{const txt=all.map(c=>c.front.replace(/[\t\n]/g,' ')+'\t'+c.back.replace(/[\t\n]/g,' ')).join('\n');
     try{await navigator.clipboard.writeText(txt);toast('Copied '+all.length+' cards as tab-separated text')}catch(e){toast('Copy was blocked by the browser')}};
+  $('#lim').onclick=()=>limitsDlg(d);
   $('#ren').onclick=()=>{dialog(`<h3>Rename deck</h3><label>Name<input type="text" id="rn" value="${esc(d.name)}" maxlength="80"></label><div class="drow"><button class="btn ghost" value="cancel" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>`,()=>{const v=$('#rn').value.trim();if(v){touch();d.name=v;store.put('decks',d);browse()}})};
   $('#deld').onclick=()=>{$('#confirm').innerHTML=`<span class="hint" style="margin:0 4px">Delete “${esc(d.name)}” and its ${all.length} cards?</span><button class="btn danger" id="yes" type="button">Yes, delete</button><button class="btn ghost" id="no" type="button">Keep</button>`;
     $('#no').onclick=()=>{$('#confirm').innerHTML=''};
@@ -435,26 +550,390 @@ function editCard(c){
     touch();cards=cards.filter(x=>x.id!==c.id);store.del('cards',c.id);undo=undo.filter(u=>u.prev.id!==c.id);if(view.card===c){view.card=null;view.shown=false}dlg.close();render();toast('Card deleted')};
   $('#ereset').onclick=()=>{touch();Object.assign(c,{state:'new',due:0,ivl:0,ease:2.5,reps:0,lapses:0,step:0});store.put('cards',c);if(view.card===c)view.card=null;dlg.close();render();toast('Progress reset, card is new again')};
 }
-function importDlg(deckId){
-  if(!decks.length){toast('Create a deck first');return}
-  dialog(`<h3>Import cards</h3>
-    <label>Into deck<select id="idk">${decks.map(d=>`<option value="${esc(d.id)}"${d.id===deckId?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
-    <label>One card per line. Separate front and back with a tab (as copied from a spreadsheet or Anki export), <b>::</b>, or a semicolon.<textarea id="itx" rows="8" placeholder="bonjour :: hello&#10;merci :: thank you&#10;au revoir;goodbye"></textarea></label>
-    <div class="drow"><span class="hint" id="icount">0 cards found</span><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Import</button></div>`,
-  ()=>{const rows=parse($('#itx').value);if(!rows.length){toast('No cards found. Check the separators.');return false}
-    touch();const did=$('#idk').value,t=Date.now();rows.forEach(([f,b],i)=>{const c=newCard(did,f,b);c.created=t+i;cards.push(c);store.put('cards',c)});
-    toast('Imported '+rows.length+' cards');go({name:'browse',deck:did})});
-  const tx=$('#itx');tx.oninput=()=>{const n=parse(tx.value).length;$('#icount').textContent=n+' card'+(n===1?'':'s')+' found'};
+/* ---------- import screen: drop a file or paste text, preview, then add ---------- */
+function importDlg(deckId){go({name:'import',deck:deckId||null})}
+const plain=t=>String(t).replace(/\*\*(.+?)\*\*|\*(.+?)\*|`(.+?)`/g,(_,x,y,z)=>x||y||z);
+const cardKey=(f,b)=>(f+'\u0000'+b).toLowerCase().replace(/\s+/g,' ');
+function setImp(r,fileName){
+  const have=new Set(cards.map(c=>cardKey(c.front,c.back)));
+  const base=(fileName||'').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+  const known=view.deck&&deckOf(view.deck)?view.deck:null;
+  view.imp={file:fileName||'',source:r.source,media:r.media||0,decks:r.decks||[],
+    rows:r.cards.map(c=>({...c,on:true,dup:have.has(cardKey(c.front,c.back))})),
+    mode:r.decks&&r.decks.length?'keep':'one',target:known||'__new',newName:base||'Imported cards',
+    keep:true,swap:false,skipDup:true};
+  view.busy=null;view.err=null;render();window.scrollTo(0,0);
 }
-function parse(s){return s.split(/\r?\n/).map(l=>{const m=l.includes('\t')?l.split('\t'):l.includes('::')?l.split('::'):l.split(';');return [m[0],m.slice(1).join(' ')].map(x=>(x||'').trim())}).filter(([f,b])=>f&&b)}
+async function readImport(file){
+  if(!file)return;
+  view.busy=`Reading ${file.name}…`;view.err=null;render();
+  try{setImp(await readFile(file,LIBS),file.name)}
+  catch(e){console.warn(e);view.busy=null;view.err=e&&e.message?e.message:'Could not read that file.';render()}
+}
+function impPicked(){const m=view.imp;return m.rows.filter(r=>r.on&&!(m.skipDup&&r.dup))}
+function importView(){
+  updStreak();
+  const m=view.imp,s=n=>n===1?'':'s';
+  const head=`<div class="st-top"><button class="btn ghost" id="back" type="button">All decks</button><h2>Import cards</h2></div>`;
+  if(!m){
+    app.innerHTML=head+`
+    <label class="drop${view.busy?' busy':''}" id="drop" for="ifile">
+      <span class="drop-ic" aria-hidden="true"><i></i><i></i></span>
+      <b>${view.busy?esc(view.busy):'Drop a file here, or choose one'}</b>
+      <span>Anki decks (.apkg), spreadsheets (.xlsx, .csv) and text files (.txt)</span>
+      <input type="file" id="ifile" accept=".apkg,.colpkg,.csv,.tsv,.txt,.md,.xlsx,text/plain,text/csv" hidden>
+    </label>
+    ${view.err?`<p class="imp-err" role="alert">${esc(view.err)}</p>`:''}
+    <div class="or"><span>or paste text</span></div>
+    <form class="paste" id="pf">
+      <textarea id="itx" rows="7" placeholder="bonjour - hello&#10;merci :: thank you&#10;au revoir;goodbye">${esc(view.text||'')}</textarea>
+      <div class="row"><span class="hint" id="icount">One card per line. Separate front and back with a tab, “ - ”, “::” or “;”. Q: and A: lines work too.</span><button class="btn pri" type="submit" id="ipre" disabled>Preview cards</button></div>
+    </form>`;
+    const fi=$('#ifile'),dz=$('#drop'),tx=$('#itx');
+    fi.onchange=()=>{readImport(fi.files[0]);fi.value=''};
+    dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};
+    dz.ondragleave=()=>dz.classList.remove('over');
+    dz.ondrop=e=>{e.preventDefault();e.stopPropagation();dz.classList.remove('over');readImport(e.dataTransfer.files[0])};
+    const upd=()=>{view.text=tx.value;const n=parseText(tx.value).length;$('#ipre').disabled=!n;$('#ipre').textContent=n?`Preview ${n} card${s(n)}`:'Preview cards'};
+    tx.oninput=upd;upd();
+    $('#pf').onsubmit=e=>{e.preventDefault();const r=parseText(tx.value);if(r.length)setImp({cards:r,source:'text'},'')};
+    $('#back').onclick=()=>go({name:'home'});
+    return;
+  }
+  const pick=impPicked(),dups=m.rows.filter(r=>r.dup).length,withSched=m.rows.filter(r=>r.sched).length;
+  const deckOpts=decks.map(d=>`<option value="${esc(d.id)}"${m.target===d.id?' selected':''}>${esc(d.name)}</option>`).join('')+`<option value="__new"${m.target==='__new'?' selected':''}>New deck…</option>`;
+  const MAX=400,shown=m.rows.slice(0,MAX);
+  const sub=[m.file?esc(m.file):'Pasted text',m.decks.length>1?`${m.decks.length} decks`:'',m.media?`${m.media} picture${s(m.media)} and sound${s(m.media)} left out, since Flashz cards are text only`:''].filter(Boolean).join(' · ');
+  app.innerHTML=head+`
+  <div class="imp-h"><div><h3>${m.rows.length} card${s(m.rows.length)} found</h3><p class="hint">${sub}</p></div><button class="btn ghost" id="iagain" type="button">Choose a different file</button></div>
+  <div class="imp-o">
+    <fieldset><legend>Put them in</legend>
+      ${m.decks.length?`<label class="chk"><input type="radio" name="im" value="keep"${m.mode==='keep'?' checked':''}>${m.decks.length>1?'Keep the Anki decks':'Its own deck'} <span class="hint">${esc(m.decks.slice(0,4).join(', '))}${m.decks.length>4?` and ${m.decks.length-4} more`:''}</span></label>
+      <label class="chk"><input type="radio" name="im" value="one"${m.mode==='one'?' checked':''}>One deck I choose</label>`:''}
+      <div class="imp-deck"${m.mode==='one'?'':' hidden'}><select id="itg" aria-label="Deck">${deckOpts}</select><input type="text" id="inn" maxlength="80" aria-label="New deck name" value="${esc(m.newName)}"${m.target==='__new'?'':' hidden'}></div>
+    </fieldset>
+    <fieldset><legend>Options</legend>
+      <label class="chk"><input type="checkbox" id="isw"${m.swap?' checked':''}>Swap front and back</label>
+      ${dups?`<label class="chk"><input type="checkbox" id="isd"${m.skipDup?' checked':''}>Skip ${dups} card${s(dups)} you already have</label>`:''}
+      ${withSched?`<label class="chk"><input type="checkbox" id="iks"${m.keep?' checked':''}>Keep Anki review progress <span class="hint">${withSched} card${s(withSched)} already learned</span></label>`:''}
+    </fieldset>
+  </div>
+  <div class="tb imp-tb"><span class="hint">${pick.length} of ${m.rows.length} selected. Tap a card to fix it.</span><button class="btn ghost" id="iall" type="button">Select all</button><button class="btn ghost" id="inone" type="button">Select none</button></div>
+  <div class="list ilist">${shown.map((r,i)=>{const [f,b]=(m.swap?[r.back,r.front]:[r.front,r.back]).map(plain),off=!r.on||(m.skipDup&&r.dup);
+    return `<div class="irow${off?' off':''}"><input type="checkbox" data-i="${i}" aria-label="Import this card"${r.on?' checked':''}${m.skipDup&&r.dup?' disabled':''}>
+      <button class="item" data-e="${i}" type="button"><span class="f">${esc(f.replace(/\n/g,' '))}</span><span class="b">${esc(b.replace(/\n/g,' '))}</span><span class="d">${r.dup?'Already have':m.mode==='keep'&&m.decks.length>1?esc(r.deck.split('::').pop()):r.sched&&m.keep?'Learned':''}</span></button></div>`}).join('')}</div>
+  ${m.rows.length>MAX?`<p class="note">Showing the first ${MAX}. The other ${m.rows.length-MAX} will be imported too.</p>`:''}
+  <div class="imp-go"><button class="btn pri" id="igo" type="button"${pick.length?'':' disabled'}>Import ${pick.length} card${s(pick.length)}</button></div>`;
+  $('#back').onclick=()=>go({name:'home'});
+  $('#iagain').onclick=()=>{view.imp=null;render()};
+  app.querySelectorAll('input[name=im]').forEach(x=>x.onchange=()=>{m.mode=x.value;importView()});
+  $('#itg').onchange=e=>{m.target=e.target.value;importView()};
+  $('#inn').oninput=e=>{m.newName=e.target.value};
+  $('#isw').onchange=e=>{m.swap=e.target.checked;importView()};
+  if($('#isd'))$('#isd').onchange=e=>{m.skipDup=e.target.checked;importView()};
+  if($('#iks'))$('#iks').onchange=e=>{m.keep=e.target.checked;importView()};
+  $('#iall').onclick=()=>{m.rows.forEach(r=>r.on=true);importView()};
+  $('#inone').onclick=()=>{m.rows.forEach(r=>r.on=false);importView()};
+  app.querySelectorAll('[data-i]').forEach(x=>x.onchange=()=>{m.rows[+x.dataset.i].on=x.checked;const y=scrollY;importView();scrollTo(0,y)});
+  app.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const r=m.rows[+x.dataset.e];
+    dialog(`<h3>Fix this card</h3><label>Front<textarea id="xf">${esc(r.front)}</textarea></label><label>Back<textarea id="xb">${esc(r.back)}</textarea></label>
+      <div class="drow"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>`,
+    ()=>{const f=$('#xf').value.trim(),b=$('#xb').value.trim();if(!f||!b){toast('Front and back both need text');return false}
+      const y=scrollY;r.front=f;r.back=b;r.on=true;importView();scrollTo(0,y)})});
+  $('#igo').onclick=doImport;
+}
+function doImport(){
+  const m=view.imp,list=impPicked();if(!list.length)return;
+  if(m.mode==='one'&&m.target==='__new'&&!m.newName.trim()){toast('Give the new deck a name');$('#inn').focus();return}
+  touch();
+  const t=Date.now(),newDecks=[],made=[];let lastDeck=null;
+  const deckFor=name=>{name=name.trim()||'Imported cards';let d=decks.find(x=>x.name===name);
+    if(!d){d={id:uid(),name,color:COLORS[decks.length%COLORS.length],created:Date.now()+decks.length};decks.push(d);newDecks.push(d)}return d.id};
+  const one=m.mode==='one'?(m.target==='__new'?deckFor(m.newName):m.target):null;
+  list.forEach((r,i)=>{const [f,b]=m.swap?[r.back,r.front]:[r.front,r.back];
+    const c=newCard(one||deckFor(r.deck),f,b);c.created=t+i;if(m.keep&&r.sched&&!m.swap)Object.assign(c,r.sched);
+    cards.push(c);made.push(c);lastDeck=c.deck});
+  newDecks.forEach(d=>store.put('decks',d));
+  if(store.putMany)store.putMany('cards',made);else made.forEach(c=>store.put('cards',c));
+  const nd=new Set(made.map(c=>c.deck)).size;
+  toast(`Imported ${made.length} card${made.length===1?'':'s'}${nd>1?` into ${nd} decks`:''}`);
+  view.imp=null;view.text='';
+  go(nd>1?{name:'home'}:{name:'browse',deck:lastDeck});
+}
+
+
+function limitsDlg(d){
+  const nl=newLim(d),rl=revLim(d),dn=doneToday('newToday',d.id),dr=doneToday('revToday',d.id);
+  dialog(`<h3>Daily limits</h3>
+    <p class="note" style="margin:0">Choose how many cards <b>${esc(d.name)}</b> shows you each day. Cards you’re in the middle of learning always come back, whatever the limit.</p>
+    <label>New cards per day<input type="number" id="ln" min="0" max="9999" step="1" inputmode="numeric" required value="${nl}"></label>
+    <label>Reviews per day<input type="number" id="lr" min="0" max="99999" step="1" inputmode="numeric" placeholder="No limit" value="${Number.isFinite(rl)?rl:''}"><span class="hint">Leave empty for no limit. A low limit means reviews pile up, so most people leave this empty.</span></label>
+    ${decks.length>1?'<label class="chk"><input type="checkbox" id="lall">Use these limits for all my decks</label>':''}
+    <p class="hint" style="margin:0">Today in this deck: ${dn} new card${dn===1?'':'s'} and ${dr} review${dr===1?'':'s'} studied.</p>
+    <div class="drow"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>`,
+  ()=>{
+    const n=Math.round(+$('#ln').value),rv=$('#lr').value.trim(),r=rv===''?null:Math.round(+rv);
+    if(!Number.isFinite(n)||n<0||(r!==null&&(!Number.isFinite(r)||r<0))){toast('Use whole numbers, 0 or more');return false}
+    touch();const all=$('#lall')&&$('#lall').checked;
+    for(const x of all?decks:[d]){x.newPerDay=n;if(r===null)delete x.revPerDay;else x.revPerDay=r;store.put('decks',x)}
+    render();toast(all?'Limits saved for all decks':'Limits saved');
+  });
+}
+
+/* ---------- progress ---------- */
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const longDate=t=>{const x=new Date(t);return `${WD[x.getDay()]} ${x.getDate()} ${MON[x.getMonth()]}`};
+function bestStreak(){
+  const ks=Object.keys(stats.days).filter(k=>stats.days[k]>0).sort();let best=0,run=0,prev=null;
+  for(const k of ks){const t=new Date(k+'T12:00');run=prev&&Math.round((t-prev)/DAY)===1?run+1:1;best=Math.max(best,run);prev=t}
+  return best;
+}
+function progress(){
+  updStreak();
+  const now=Date.now(),days=stats.days,right=stats.right||{},s=n=>n===1?'':'s';
+  const todayN=days[dayKey()]||0,streak=streakDays(),best=Math.max(bestStreak(),streak);
+  let r30=0,ok=0,okOf=0,active=0;
+  for(let i=0;i<30;i++){const k=dayKey(now-i*DAY),n=days[k]||0;r30+=n;if(n)active++;if(right[k]!=null&&n){ok+=Math.min(right[k],n);okOf+=n}}
+  const pct=okOf?Math.round(ok/okOf*100):null;
+  const learned=cards.filter(c=>c.state==='review').length,mature=cards.filter(c=>c.state==='review'&&c.ivl>=21).length;
+  const tile=(v,l,sub)=>`<div class="tile"><span class="tv">${v}</span><span class="tl">${l}</span>${sub?`<span class="ts">${sub}</span>`:''}</div>`;
+
+  /* activity heatmap: last 52 weeks, Sunday-first columns */
+  const start=new Date(sod());start.setDate(start.getDate()-start.getDay()-51*7);
+  let max=0;for(let i=0;i<52*7+7;i++){const v=days[dayKey(+start+i*DAY+3600e3*12)]||0;if(v>max)max=v}
+  const lvl=n=>!n?0:Math.min(4,Math.ceil(n/Math.max(1,max)*4));
+  let cells='',months='',lastM=-1;
+  for(let w=0;w<52;w++){
+    const wk=new Date(start);wk.setDate(start.getDate()+w*7);
+    if(wk.getMonth()!==lastM&&wk.getDate()<=7){months+=`<span style="grid-column:${w+1}">${MON[wk.getMonth()]}</span>`;lastM=wk.getMonth()}
+    for(let d=0;d<7;d++){
+      const x=new Date(wk);x.setDate(wk.getDate()+d);const t=+x;
+      if(t>now){cells+=`<i class="hm-x" style="grid-column:${w+1};grid-row:${d+1}"></i>`;continue}
+      const n=days[dayKey(t)]||0,lab=`${n} card${s(n)} on ${longDate(t)}`;
+      cells+=`<i class="l${lvl(n)}" style="grid-column:${w+1};grid-row:${d+1}" data-tip="${lab}" aria-label="${lab}" role="img"></i>`;
+    }
+  }
+
+  /* forecast: cards due over the next 14 days, all decks */
+  const fc=Array(14).fill(0),e0=eod();
+  for(const c of cards){if(c.state==='new')continue;
+    const i=c.due<=e0?0:Math.ceil((c.due-e0)/DAY);if(i<14)fc[i]++}
+  const fmax=Math.max(1,...fc),top=fc.indexOf(Math.max(...fc));
+  const bars=fc.map((n,i)=>{const t=sod()+i*DAY+DAY/2,lab=i===0?'Today':i===1?'Tomorrow':longDate(t);
+    return `<div class="fb" data-tip="${n} card${s(n)} due ${i<2?lab.toLowerCase():'on '+lab}" aria-label="${n} due ${lab}" role="img">
+      <span class="fv">${(i===0||i===top)&&n?n:''}</span><span class="bar-in" style="height:${n?Math.max(3,n/fmax*100):0}%"></span>
+      <span class="fx">${i===0?'Today':i%2?'':WD[new Date(t).getDay()].slice(0,2)}</span></div>`}).join('');
+  const wk=fc.slice(0,7).reduce((a,b)=>a+b,0);
+
+  /* each deck: how much of it you know */
+  const deckRows=decks.slice().sort((a,b)=>a.created-b.created).map(d=>{
+    const cs=cards.filter(c=>c.deck===d.id),t=cs.length;
+    const b={mature:0,young:0,learn:0,new:0};
+    for(const c of cs){if(c.state==='new')b.new++;else if(c.state==='review')b[c.ivl>=21?'mature':'young']++;else b.learn++}
+    const seg=(k,l)=>b[k]?`<span class="sg sg-${k}" style="flex:${b[k]}" data-tip="${b[k]} ${l}" aria-label="${b[k]} ${l}" role="img"></span>`:'';
+    const known=t?Math.round((b.mature+b.young)/t*100):0;
+    return `<li class="pd"><div class="pd-n"><span class="tab" style="--c:${esc(d.color)}"></span><button class="deck-n" data-browse="${esc(d.id)}" type="button">${esc(d.name)}</button></div>
+      <div class="pd-bar">${t?seg('mature','well known')+seg('young','learned recently')+seg('learn','still learning')+seg('new','not studied yet'):'<span class="sg sg-empty"></span>'}</div>
+      <div class="pd-v"><b>${known}%</b> learned<small>${t} card${s(t)} · ${newLim(d)} new a day</small></div></li>`}).join('');
+
+  /* the cards you forget most */
+  const hard=cards.filter(c=>(c.lapses||0)>0).sort((a,b)=>b.lapses-a.lapses||a.ease-b.ease).slice(0,6);
+
+  app.innerHTML=`<div class="st-top"><button class="btn ghost" id="back" type="button">All decks</button><h2>Your progress</h2></div>
+  <div class="tiles">
+    ${tile(todayN,'reviewed today')}
+    ${tile(streak,`day streak`,`Best ${best} day${s(best)}`)}
+    ${tile(r30,'reviews in 30 days',`On ${active} of 30 days`)}
+    ${tile(pct==null?'–':pct+'%','remembered',pct==null?'Shows after your next review':'Answers other than Again, last 30 days')}
+    ${tile(learned,`card${s(learned)} learned`,`${mature} well known (3+ weeks)`)}
+  </div>
+  <section class="pg"><div class="pg-h"><h3>Study days</h3><span class="legend">Less<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>More</span></div>
+    <div class="hm-scroll" id="hms"><div class="hm-months">${months}</div><div class="hm">${cells}</div></div></section>
+  <section class="pg"><div class="pg-h"><h3>Coming up</h3><span class="hint">${wk} card${s(wk)} due in the next 7 days</span></div>
+    <div class="fcast">${bars}</div></section>
+  <section class="pg"><div class="pg-h"><h3>Decks</h3><span class="legend"><i class="sg-mature"></i>Well known<i class="sg-young"></i>Learned<i class="sg-learn"></i>Learning<i class="sg-new"></i>New</span></div>
+    ${deckRows?`<ul class="pdl">${deckRows}</ul>`:'<div class="empty">No decks yet.</div>'}</section>
+  <section class="pg"><div class="pg-h"><h3>Cards you forget most</h3></div>
+    ${hard.length?`<div class="list">${hard.map(c=>`<button class="item" data-id="${esc(c.id)}" type="button"><span class="f">${esc(c.front.replace(/\n/g,' '))}</span><span class="b">${esc((deckOf(c.deck)||{}).name||'')}</span><span class="d">Forgot ${c.lapses}×</span></button>`).join('')}</div><p class="note">Tap a card to reword it. Cards that keep slipping are often too long or too alike to another card.</p>`
+      :'<div class="empty">Nothing yet. Cards you press Again on after learning them will show up here.</div>'}</section>`;
+  $('#back').onclick=()=>go({name:'home'});
+  app.querySelectorAll('.item').forEach(b=>b.onclick=()=>editCard(cards.find(c=>c.id===b.dataset.id)));
+  const hs=$('#hms');hs.scrollLeft=hs.scrollWidth;
+}
+
+/* hover labels for charts */
+const tip=document.createElement('div');tip.id='tip';tip.setAttribute('aria-hidden','true');document.body.appendChild(tip);
+app.addEventListener('pointerover',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.classList.remove('on');return}
+  tip.textContent=t.dataset.tip;const r=t.getBoundingClientRect();
+  tip.style.left=Math.min(innerWidth-90,Math.max(90,r.left+r.width/2))+'px';tip.style.top=r.top+'px';tip.classList.add('on')});
+app.addEventListener('pointerleave',()=>tip.classList.remove('on'));
+addEventListener('scroll',()=>tip.classList.remove('on'),{passive:true});
+
+/* ---------- importer: turns a dropped file or pasted text into cards ----------
+   Every reader returns {cards:[{front,back,deck?,sched?}], decks:[names], media, source}.
+   Libraries are passed in as loaders (libs.fflate, libs.zstd, libs.sql) so they only download when needed. */
+
+const IMP_DAY=864e5;
+const BULLET=/^\s*(?:[-*•‣◦▪]|\d+[.)])\s+/;
+
+/* plain text: one card per line, or Q:/A: blocks */
+function parseText(s){
+  s=String(s||'').replace(/^\uFEFF/,'');
+  const lines=s.split(/\r?\n/);
+  if(/^\s*Q\s*[:.)]/im.test(s)&&/^\s*A\s*[:.)]/im.test(s)){
+    const out=[];let cur=null,part=null;
+    for(const l of lines){
+      const q=l.match(/^\s*Q\s*[:.)]\s*(.*)$/i),a=l.match(/^\s*A\s*[:.)]\s*(.*)$/i);
+      if(q){if(cur&&cur.front&&cur.back)out.push(cur);cur={front:q[1],back:''};part='front'}
+      else if(a&&cur){cur.back=a[1];part='back'}
+      else if(cur&&part&&l.trim())cur[part]+=(cur[part]?'\n':'')+l.trim();
+    }
+    if(cur&&cur.front&&cur.back)out.push(cur);
+    return out.map(c=>({front:c.front.trim(),back:c.back.trim()})).filter(c=>c.front&&c.back);
+  }
+  const out=[];
+  for(const raw of lines){
+    if(!raw.trim()||raw.trim().startsWith('#'))continue;
+    let f,b;
+    if(raw.includes('\t')){const m=raw.split('\t');f=m[0];b=m.slice(1).filter(x=>x.trim()).join(' ')}
+    else{
+      const l=raw.trim().replace(BULLET,''),dash=l.match(/\s[-–—]\s/);
+      if(l.includes('::')){const m=l.split('::');f=m[0];b=m.slice(1).join(' ')}
+      else if(dash){f=l.slice(0,dash.index);b=l.slice(dash.index+dash[0].length)}
+      else if(l.includes(';')){const m=l.split(';');f=m[0];b=m.slice(1).join(' ')}
+      else{const m=l.match(/^([^:]{1,80}):\s+(.+)$/);if(m){f=m[1];b=m[2]}}
+    }
+    f=(f||'').trim();b=(b||'').trim();
+    if(f&&b)out.push({front:f,back:b});
+  }
+  return out;
+}
+
+/* spreadsheets: rows of cells, first two filled columns become front and back */
+function parseCSV(s,delim){
+  s=String(s||'').replace(/^\uFEFF/,'');
+  if(!delim){const first=s.split(/\r?\n/,1)[0]||'';delim=first.includes('\t')?'\t':(first.split(';').length>first.split(',').length?';':',')}
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(q){if(ch==='"'){if(s[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch==='"'&&cell==='')q=true;
+    else if(ch===delim){row.push(cell);cell=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&s[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}
+    else cell+=ch;
+  }
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  return rowsToCards(rows);
+}
+function rowsToCards(rows){
+  const HEAD=/^(front|back|term|terms|definition|definitions|question|questions|answer|answers|word|words|meaning|meanings|side ?[12ab]|english|translation)$/i;
+  rows=rows.map(r=>r.map(c=>String(c??'').trim()).filter(Boolean)).filter(r=>r.length>=2);
+  if(rows[0]&&HEAD.test(rows[0][0])&&HEAD.test(rows[0][1]))rows.shift();
+  return rows.map(r=>({front:r[0],back:r[1]}));
+}
+
+/* Excel .xlsx: a zip of XML; read the first sheet */
+async function readXlsx(buf,libs){
+  const {unzipSync,strFromU8}=await libs.fflate();
+  const z=unzipSync(new Uint8Array(buf),{filter:f=>/^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(f.name)});
+  const xml=n=>z[n]?new DOMParser().parseFromString(strFromU8(z[n]),'application/xml'):null;
+  const ss=[...(xml('xl/sharedStrings.xml')?.getElementsByTagName('si')||[])].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+  let path='xl/worksheets/sheet1.xml';
+  try{const wb=xml('xl/workbook.xml'),rel=xml('xl/_rels/workbook.xml.rels');const id=wb.getElementsByTagName('sheet')[0].getAttribute('r:id');
+    const t=[...rel.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===id).getAttribute('Target');path='xl/'+t.replace(/^\/?xl\//,'').replace(/^\//,'')}catch(e){}
+  if(!z[path])path=Object.keys(z).find(k=>k.startsWith('xl/worksheets/'));
+  const sh=xml(path);if(!sh)throw new Error('That spreadsheet has no sheets to read.');
+  const col=r=>{let n=0;for(const ch of r.replace(/\d+/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
+  const rows=[...sh.getElementsByTagName('row')].map(r=>{const out=[];
+    for(const c of r.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';
+      out[col(c.getAttribute('r')||'A')]=t==='s'?ss[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):v}
+    return Array.from(out,x=>x??'')});
+  return rowsToCards(rows);
+}
+
+/* Anki field HTML to Flashz text (**bold**, *italic*, `code`, line breaks) */
+function htmlToText(h,st){
+  h=String(h||'').replace(/\[sound:[^\]]*\]/g,()=>{st.media++;return ''});
+  const doc=new DOMParser().parseFromString('<body>'+h,'text/html');
+  const walk=n=>{let o='';
+    for(const c of n.childNodes){
+      if(c.nodeType===3)o+=c.nodeValue.replace(/\s+/g,' ');
+      else if(c.nodeType===1){const t=c.tagName;
+        if(t==='BR')o+='\n';
+        else if(t==='IMG'||t==='AUDIO'||t==='VIDEO')st.media++;
+        else if(t!=='SCRIPT'&&t!=='STYLE'){let s=walk(c);const w=s.trim();
+          if(w&&(t==='B'||t==='STRONG'))s='**'+w+'**';else if(w&&(t==='I'||t==='EM'))s='*'+w+'*';else if(w&&t==='CODE')s='`'+w+'`';
+          if(/^(DIV|P|LI|TR|H[1-6]|UL|OL|TABLE|BLOCKQUOTE)$/.test(t))s='\n'+s+'\n';o+=s}}}
+    return o};
+  return walk(doc.body).replace(/[ \t]+\n/g,'\n').replace(/\n[ \t]+/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+
+/* Anki .apkg / .colpkg: a zip holding an SQLite database */
+async function readApkg(buf,libs){
+  let media=0;
+  const {unzipSync}=await libs.fflate();
+  const z=unzipSync(new Uint8Array(buf),{filter:f=>{if(/^\d+$/.test(f.name))media++;return /^collection\.anki2(1b?)?$/.test(f.name)}});
+  let db=z['collection.anki21b'];
+  if(db){const {decompress}=await libs.zstd();db=decompress(db)}
+  else db=z['collection.anki21']||z['collection.anki2'];
+  if(!db)throw new Error('That file doesn’t look like an Anki deck.');
+  const SQL=await libs.sql(),d=new SQL.Database(db);
+  try{
+    const q=s=>{const r=d.exec(s)[0];return r?r.values:[]};
+    const [[crt,colDecks]]=q('select crt,decks from col');
+    const dn={};
+    try{for(const [id,name] of q('select id,name from decks'))dn[id]=String(name).split('\x1f').join('::')}
+    catch(e){try{for(const [id,v] of Object.entries(JSON.parse(colDecks||'{}')))dn[id]=v.name}catch(e2){}}
+    const first={};
+    for(const c of q('select nid,did,ord,type,queue,due,ivl,factor,reps,lapses from cards order by nid,ord'))if(!(c[0] in first))first[c[0]]=c;
+    const st={media:0},cards=[],used=new Set();
+    const start=new Date((crt||0)*1000);start.setHours(0,0,0,0);
+    for(const [nid,flds] of q('select id,flds from notes order by id')){
+      const f=String(flds).split('\x1f');let front,back;
+      if(/\{\{c\d+::/.test(f[0])){
+        front=htmlToText(f[0].replace(/\{\{c\d+::(.*?)(?:::(.*?))?\}\}/g,(_,a,hint)=>'['+(hint||'…')+']'),st);
+        back=htmlToText(f[0].replace(/\{\{c\d+::(.*?)(?:::.*?)?\}\}/g,'<b>$1</b>'),st);
+        const extra=f.slice(1).map(x=>htmlToText(x,st)).filter(Boolean).join('\n');if(extra)back+='\n\n'+extra;
+      }else{
+        front=htmlToText(f[0],st);back=f.slice(1).map(x=>htmlToText(x,st)).find(Boolean)||'';
+      }
+      if(!front||!back)continue;
+      const c=first[nid],deck=c?dn[c[1]]||'Imported from Anki':'Imported from Anki';used.add(deck);
+      const card={front,back,deck};
+      if(c&&c[3]===2&&c[6]>0){card.sched={state:'review',ivl:c[6],ease:c[7]?c[7]/1000:2.5,reps:c[8]||0,lapses:c[9]||0,step:0,due:+start+c[5]*IMP_DAY}}
+      cards.push(card);
+    }
+    return {cards,decks:[...used],media:Math.max(media,st.media),source:'apkg'};
+  }finally{d.close()}
+}
+
+async function readFile(file,libs){
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  let r;
+  if(ext==='apkg'||ext==='colpkg')return readApkg(await file.arrayBuffer(),libs);
+  if(ext==='xlsx')r=await readXlsx(await file.arrayBuffer(),libs);
+  else if(['docx','doc','pdf','pages','odt','rtf','xls','numbers'].includes(ext))
+    throw new Error(ext==='xls'||ext==='numbers'?'Save the spreadsheet as .xlsx or .csv, then try again.':'Word and PDF files aren’t supported yet. Copy the text out of the document and paste it below instead.');
+  else if(ext==='csv'||ext==='tsv')r=parseCSV(await file.text(),ext==='tsv'?'\t':null);
+  else r=parseText(await file.text());
+  if(!r.length)throw new Error('No cards found in that file. Put one card per line, with the front and back separated by a tab, “ - ”, “::” or “;”.');
+  return {cards:r,decks:[],media:0,source:ext};
+}
+
+const loadJS=src=>new Promise((ok,no)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=()=>no(new Error('Could not load the file reader. Check your internet connection and try again.'));document.head.appendChild(x)});
+const libOnce={},lib=(k,src,get)=>libOnce[k]||(libOnce[k]=loadJS(src).then(get).catch(e=>{delete libOnce[k];throw e}));
+const LIBS={fflate:()=>lib('f','https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js',()=>window.fflate),
+  zstd:()=>lib('z','https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js',()=>window.fzstd),
+  sql:()=>lib('s','https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.16.0/sql-asm.js',()=>window.initSqlJs())};
 
 /* ---------- misc ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
 app.addEventListener('click',e=>{const s=e.target.closest('[data-study]'),b=e.target.closest('[data-browse]');
   if(s)go({name:'study',deck:s.dataset.study});else if(b)go({name:'browse',deck:b.dataset.browse})});
 $('#home').onclick=()=>go({name:'home'});
+$('#nav-prog').onclick=()=>go({name:'progress'});
 $('#nav-add').onclick=()=>{const d=view.deck||(decks[0]&&decks[0].id);if(!d){go({name:'home'});toast('Create a deck first');return}go({name:'browse',deck:d,adding:true})};
-$('#nav-imp').onclick=()=>importDlg(view.deck||(decks[0]&&decks[0].id));
+$('#nav-imp').onclick=()=>importDlg(view.deck);
 document.addEventListener('keydown',e=>{
   if(view.name!=='study'||dlg.open||(e.target.closest&&e.target.closest('input,textarea,select'))||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key===' '||e.key==='Enter'){if(!view.card)return;e.preventDefault();if(!view.shown)reveal();else answer(3)}
@@ -462,7 +941,10 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='z'||e.key==='Z')doUndo();
   else if((e.key==='e'||e.key==='E')&&view.card)editCard(view.card);
 });
-setInterval(()=>{if(view.name==='home')home();else if(view.name==='study'&&!view.card)study()},60000);
+addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;e.preventDefault();if(dlg.open)return;
+  if(view.name!=='import')go({name:'import',deck:view.deck||null});readImport(f)});
+setInterval(()=>{if(view.name==='progress')return;if(view.name==='home')home();else if(view.name==='study'&&!view.card)study()},60000);
 
 /* ---------- dotted globe background: simplified coastlines as [lon,lat] ---------- */
 const LAND=[

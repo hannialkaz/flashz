@@ -12,7 +12,10 @@
     "@fontsource/fredoka": "5.1.0",
     "@fontsource/nunito": "5.1.0",
     "@supabase/supabase-js": "2.46.2",
-    "dexie": "4.0.10"
+    "dexie": "4.0.10",
+    "fflate": "0.8.2",
+    "fzstd": "0.1.1",
+    "sql.js": "1.16.0"
   },
   "devDependencies": {
     "vite": "5.4.11",

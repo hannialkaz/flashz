@@ -7,8 +7,11 @@ import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import './style.css';
+import {readFile,parseText} from './importer.js';
 
 const $=s=>document.querySelector(s);
+const LIBS={fflate:()=>import('fflate'),zstd:()=>import('fzstd'),
+  sql:async()=>{const [{default:init},{default:wasm}]=await Promise.all([import('sql.js'),import('sql.js/dist/sql-wasm-browser.wasm?url')]);return init({locateFile:()=>wasm})}};
 const app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/`(.+?)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
@@ -20,7 +23,8 @@ const dayKey=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+pad
 const sod=()=>{const d=new Date();d.setHours(0,0,0,0);return +d};
 const eod=()=>sod()+DAY-1;
 
-let decks=[],cards=[],stats={days:{},newToday:{date:'',by:{}},seeded:false};
+const freshStats=()=>({days:{},right:{},newToday:{date:'',by:{}},revToday:{date:'',by:{}},seeded:false});
+let decks=[],cards=[],stats=freshStats();
 let sample=false,view={name:'home'},undo=[];
 
 /* ---------- storage: IndexedDB on this device, optional Supabase backup ---------- */
@@ -43,6 +47,7 @@ const store={mode:'device',sb:null,user:null,pending:0,state:'off',t:null,syncin
   },
   async countDirty(){return (await idb.decks.where('dirty').equals(1).count())+(await idb.cards.where('dirty').equals(1).count())+((await idb.meta.get('stats'))?.dirty?1:0)},
   put(kind,o){o.updated=Date.now();idb[kind].put({...o,dirty:1}).then(()=>this.changed()).catch(e=>{console.warn(e);toast('Could not save a change on this device.')})},
+  putMany(kind,list){const t=Date.now();list.forEach(o=>o.updated=t);idb[kind].bulkPut(list.map(o=>({...o,dirty:1}))).then(()=>this.changed()).catch(e=>{console.warn(e);toast('Could not save the imported cards on this device.')})},
   del(kind,id){idb[kind].put({id,deleted:1,updated:Date.now(),dirty:1}).then(()=>this.changed())},
   stats(){stats.updated=Date.now();idb.meta.put({k:'stats',v:JSON.parse(JSON.stringify(stats)),dirty:1}).then(()=>this.changed())},
   async changed(){this.pending=await this.countDirty();syncBadge();clearTimeout(this.t);if(this.sb)this.t=setTimeout(()=>this.sync(),2000)},
@@ -121,12 +126,12 @@ const store={mode:'device',sb:null,user:null,pending:0,state:'off',t:null,syncin
   }
 };
 function mergeStats(a,b){
-  const days={...(b.days||{})};for(const [k,v] of Object.entries(a.days||{}))days[k]=Math.max(v,days[k]||0);
+  const mx=k=>{const o={...(b[k]||{})};for(const [d,v] of Object.entries(a[k]||{}))o[d]=Math.max(v,o[d]||0);return o};
   const newer=(a.updated||0)>=(b.updated||0)?a:b;
-  return {...b,...a,days,newToday:newer.newToday||a.newToday,seeded:!!(a.seeded||b.seeded),updated:Math.max(a.updated||0,b.updated||0)};
+  return {...b,...a,days:mx('days'),right:mx('right'),newToday:newer.newToday||a.newToday,revToday:newer.revToday||a.revToday||{date:'',by:{}},seeded:!!(a.seeded||b.seeded),updated:Math.max(a.updated||0,b.updated||0)};
 }
 function applyRemote(kind,rec){
-  if(sample){decks=[];cards=[];sample=false;stats.days={}}
+  if(sample){decks=[];cards=[];sample=false;stats.days={};stats.right={}}
   const list=kind==='decks'?decks:cards,i=list.findIndex(x=>x.id===rec.id);
   if(rec.deleted){if(i>=0)list.splice(i,1);if(view.card&&view.card.id===rec.id){view.card=null;view.shown=false}return}
   if(i>=0)Object.assign(list[i],rec);else list.push(rec);
@@ -154,7 +159,7 @@ function importBackup(file){
   r.onload=()=>{
     let o;try{o=JSON.parse(r.result)}catch(e){toast('That file is not a Flashz backup.');return}
     if(!o||!['flashz','lumen'].includes(o.app)||!Array.isArray(o.decks)||!Array.isArray(o.cards)){toast('That file is not a Flashz backup.');return}
-    if(sample){decks=[];cards=[];sample=false;stats={days:{},newToday:{date:'',by:{}},seeded:true}}
+    if(sample){decks=[];cards=[];sample=false;stats={...freshStats(),seeded:true}}
     let n=0;
     for(const d of o.decks){const cur=decks.find(x=>x.id===d.id);if(!cur){decks.push(d);store.put('decks',d)}else if((d.updated||0)>(cur.updated||0)){Object.assign(cur,d);store.put('decks',cur)}}
     for(const c of o.cards){const cur=cards.find(x=>x.id===c.id);if(!cur){cards.push(c);store.put('cards',c);n++}else if((c.updated||0)>(cur.updated||0)){Object.assign(cur,c);store.put('cards',cur);n++}}
@@ -200,26 +205,32 @@ function loadSamples(){
       cards.push(c);
     });
   });
-  for(let i=1;i<60;i++){if(Math.random()<.55)stats.days[dayKey(now-i*DAY)]=Math.round(Math.random()*45+3)}
+  for(let i=1;i<200;i++){if(Math.random()<(i<60?.6:.35)){const k=dayKey(now-i*DAY),n=Math.round(Math.random()*45+3);stats.days[k]=n;stats.right[k]=Math.round(n*(.72+Math.random()*.22))}}
   sample=true;
 }
 function touch(){
-  if(!sample)return;sample=false;stats.seeded=true;stats.days={};
+  if(!sample)return;sample=false;stats.seeded=true;stats.days={};stats.right={};
   decks.forEach(d=>store.put('decks',d));cards.forEach(c=>store.put('cards',c));store.stats();
 }
 
 /* ---------- scheduler (SM-2 style, like Anki) ---------- */
-function newLeft(did){const n=stats.newToday;return Math.max(0,NEW_PER_DAY-(n.date===dayKey()?(n.by[did]||0):0))}
+const deckOf=id=>decks.find(d=>d.id===id);
+const newLim=d=>d&&Number.isFinite(d.newPerDay)?d.newPerDay:NEW_PER_DAY;
+const revLim=d=>d&&Number.isFinite(d.revPerDay)?d.revPerDay:Infinity;
+function doneToday(key,did){const n=stats[key];return n&&n.date===dayKey()?(n.by[did]||0):0}
+function bump(key,did,by){const t=dayKey();if(!stats[key]||stats[key].date!==t)stats[key]={date:t,by:{}};stats[key].by[did]=Math.max(0,(stats[key].by[did]||0)+by)}
+function newLeft(did){return Math.max(0,newLim(deckOf(did))-doneToday('newToday',did))}
+function revLeft(did){return Math.max(0,revLim(deckOf(did))-doneToday('revToday',did))}
 function counts(did){
   let nw=0,lr=0,rv=0;const e=eod();
   for(const c of cards){if(c.deck!==did)continue;
     if(c.state==='new')nw++;else if(c.state==='review'){if(c.due<=e)rv++}else if(c.due<=e)lr++}
-  return {nw:Math.min(nw,newLeft(did)),lr,rv,total:cards.filter(c=>c.deck===did).length};
+  return {nw:Math.min(nw,newLeft(did)),lr,rv:Math.min(rv,revLeft(did)),allNew:nw,allRev:rv,total:cards.filter(c=>c.deck===did).length};
 }
 function nextCard(did){
   const now=Date.now(),pool=cards.filter(c=>c.deck===did),byDue=(a,b)=>a.due-b.due;
   const lrn=pool.filter(c=>(c.state==='learn'||c.state==='relearn')&&c.due<=now).sort(byDue);if(lrn[0])return lrn[0];
-  const rev=pool.filter(c=>c.state==='review'&&c.due<=eod()).sort(byDue);if(rev[0])return rev[0];
+  if(revLeft(did)>0){const rev=pool.filter(c=>c.state==='review'&&c.due<=eod()).sort(byDue);if(rev[0])return rev[0]}
   if(newLeft(did)>0){const nw=pool.filter(c=>c.state==='new').sort((a,b)=>a.created-b.created);if(nw[0])return nw[0]}
   return pool.filter(c=>(c.state==='learn'||c.state==='relearn')&&c.due<=now+20*MIN).sort(byDue)[0]||null;
 }
@@ -255,7 +266,7 @@ function dueTxt(c){
 
 /* ---------- views ---------- */
 function go(v){view=v;undo=v.name==='study'?undo:[];render();window.scrollTo(0,0)}
-function render(){({home,study,browse,login,loading})[view.name]()}
+function render(){({home,study,browse,progress,import:importView,login,loading})[view.name]()}
 function loading(){app.innerHTML='<div class="loading">Loading your decks…</div>'}
 
 function streakDays(){let n=0;for(let i=(stats.days[dayKey()]?0:1);;i++){if(stats.days[dayKey(Date.now()-i*DAY)])n++;else break}return n}
@@ -275,7 +286,7 @@ function home(){
     const k=counts(d.id),w=k.lr+k.rv+k.nw;due+=k.lr+k.rv;nw+=k.nw;if(w>bestN){bestN=w;best=d}
     const n=(v,cl,l)=>`<span class="n ${v?cl:'z'}" title="${l}">${v}</span>`;
     return `<li class="lrow">
-      <div class="dn"><span class="tab" style="--c:${esc(d.color)}"></span><div><button class="deck-n" data-study="${esc(d.id)}" type="button">${esc(d.name)}</button><small>${k.total} card${k.total===1?'':'s'}</small></div></div>
+      <div class="dn"><span class="tab" style="--c:${esc(d.color)}"></span><div><button class="deck-n" data-study="${esc(d.id)}" type="button">${esc(d.name)}</button><small>${k.total} card${k.total===1?'':'s'}${newLim(d)!==NEW_PER_DAY||Number.isFinite(revLim(d))?` · ${newLim(d)} new a day`:''}</small></div></div>
       ${n(k.nw,'c-new','New')}${n(k.lr,'c-lrn','Learning')}${n(k.rv,'c-rev','Review')}
       <div class="acts"><button class="btn ghost" data-browse="${esc(d.id)}" type="button">Cards</button><button class="btn${w?' pri':''}" data-study="${esc(d.id)}" type="button">Study</button></div></li>`}).join('');
   const total=due+nw,next=best?nextCard(best.id):null;
@@ -324,10 +335,12 @@ function study(){
   if(!c){
     const later=cards.filter(x=>x.deck===d.id&&x.state!=='new'&&x.state!=='review'&&x.due<=eod()).sort((a,b)=>a.due-b.due)[0];
     const nextRev=cards.filter(x=>x.deck===d.id&&x.state==='review').sort((a,b)=>a.due-b.due)[0];
-    const msg=later?`Some learning cards come back in ${span(later)}.`:nextRev?`Next review ${dueTxt(nextRev).toLowerCase()}.`:k.total?'All caught up.':'This deck has no cards yet.';
+    const capN=k.allNew>0&&newLeft(d.id)===0,capR=k.allRev>0&&revLeft(d.id)===0;
+    const capped=capN||capR?`You’ve hit today’s limit${capN&&capR?'s':''}: ${[capN&&`${newLim(d)} new card${newLim(d)===1?'':'s'}`,capR&&`${revLim(d)} review${revLim(d)===1?'':'s'}`].filter(Boolean).join(' and ')}. ${[capN&&`${k.allNew} new`,capR&&`${k.allRev} due for review`].filter(Boolean).join(' and ')} still waiting.`:'';
+    const msg=capped||(later?`Some learning cards come back in ${span(later)}.`:nextRev?`Next review ${dueTxt(nextRev).toLowerCase()}.`:k.total?'All caught up.':'This deck has no cards yet.');
     app.innerHTML=head+`<div class="done ruled"><span class="hd">${esc(d.name)}</span><h2>${k.total?'Done for now':'Empty deck'}</h2><p>${esc(msg)}</p>
-      <div class="tools">${undo.length?'<button class="btn" id="undo" type="button">Undo last answer</button>':''}<button class="btn" data-browse="${esc(d.id)}" type="button">${k.total?'Browse cards':'Add cards'}</button><button class="btn pri" id="back2" type="button">Back to decks</button></div></div>`;
-    $('#back2').onclick=()=>go({name:'home'});
+      <div class="tools">${undo.length?'<button class="btn" id="undo" type="button">Undo last answer</button>':''}${capped?'<button class="btn" id="lim" type="button">Change daily limits</button>':''}<button class="btn" data-browse="${esc(d.id)}" type="button">${k.total?'Browse cards':'Add cards'}</button><button class="btn pri" id="back2" type="button">Back to decks</button></div></div>`;
+    $('#back2').onclick=()=>go({name:'home'});if($('#lim'))$('#lim').onclick=()=>limitsDlg(d);
   }else{
     const btns=[1,2,3,4].map(g=>`<button class="g k${g}" data-g="${g}" type="button">${['Again','Hard','Good','Easy'][g-1]}<small>${span(schedule(c,g))} <kbd>${g}</kbd></small></button>`).join('');
     app.innerHTML=head+`<div class="stage"><article class="fc${view.shown?' flip':''}" id="fc" aria-live="polite">
@@ -347,17 +360,20 @@ function study(){
 function reveal(){view.shown=true;const fc=$('#fc');fc.classList.add('flip');setTimeout(()=>{if(view.name==='study'&&view.shown)study()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:420)}
 function answer(g){
   const c=view.card;if(!c||!view.shown)return;touch();
-  const prev={...c},wasNew=c.state==='new';
+  const prev={...c},wasNew=c.state==='new',wasRev=c.state==='review';
   Object.assign(c,schedule(c,g));
   const t=dayKey();stats.days[t]=(stats.days[t]||0)+1;
-  if(wasNew){if(stats.newToday.date!==t)stats.newToday={date:t,by:{}};stats.newToday.by[c.deck]=(stats.newToday.by[c.deck]||0)+1}
-  undo.push({prev,wasNew,day:t});if(undo.length>30)undo.shift();
+  stats.right=stats.right||{};if(g>1)stats.right[t]=(stats.right[t]||0)+1;
+  if(wasNew)bump('newToday',c.deck,1);if(wasRev)bump('revToday',c.deck,1);
+  undo.push({prev,wasNew,wasRev,right:g>1,day:t});if(undo.length>30)undo.shift();
   store.put('cards',c);store.stats();view.card=null;view.shown=false;study();
 }
 function doUndo(){
   const u=undo.pop();if(!u)return;const c=cards.find(x=>x.id===u.prev.id);if(!c)return;
   Object.assign(c,u.prev);stats.days[u.day]=Math.max(0,(stats.days[u.day]||1)-1);
-  if(u.wasNew&&stats.newToday.date===u.day)stats.newToday.by[c.deck]=Math.max(0,(stats.newToday.by[c.deck]||1)-1);
+  if(u.right&&stats.right)stats.right[u.day]=Math.max(0,(stats.right[u.day]||1)-1);
+  if(u.wasNew&&stats.newToday.date===u.day)bump('newToday',c.deck,-1);
+  if(u.wasRev&&stats.revToday&&stats.revToday.date===u.day)bump('revToday',c.deck,-1);
   store.put('cards',c);store.stats();view.card=c;view.shown=false;study();toast('Answer undone');
 }
 
@@ -373,7 +389,7 @@ function browse(){
   </form>
   <div class="tb"><input type="search" id="q" placeholder="Search ${all.length} card${all.length===1?'':'s'}" value="${esc(view.q||'')}" autocomplete="off"><button class="btn" id="imp" type="button">Import</button><button class="btn" id="exp" type="button">Copy all</button></div>
   ${list.length?`<div class="list">${list.map(c=>`<button class="item" data-id="${esc(c.id)}" type="button"><span class="f">${esc(c.front.replace(/\n/g,' '))}</span><span class="b">${esc(c.back.replace(/\n/g,' '))}</span><span class="d st-${esc(c.state)}">${dueTxt(c)}</span></button>`).join('')}</div>`:`<div class="empty">${q?'No cards match that search.':'No cards yet. Add your first one above, or import a list.'}</div>`}
-  <div class="danger-zone"><button class="btn ghost" id="ren" type="button">Rename deck</button><button class="btn ghost danger" id="deld" type="button">Delete deck</button><span id="confirm"></span></div>`;
+  <div class="danger-zone"><button class="btn" id="lim" type="button">Daily limits <span class="lim-v">${newLim(d)} new · ${Number.isFinite(revLim(d))?revLim(d)+' review'+(revLim(d)===1?'':'s'):'no review limit'}</span></button><button class="btn ghost" id="ren" type="button">Rename deck</button><button class="btn ghost danger" id="deld" type="button">Delete deck</button><span id="confirm"></span></div>`;
   $('#back').onclick=()=>go({name:'home'});
   $('#go').onclick=()=>go({name:'study',deck:d.id});
   const af=$('#af'),ab=$('#ab');
@@ -386,6 +402,7 @@ function browse(){
   $('#imp').onclick=()=>importDlg(d.id);
   $('#exp').onclick=async()=>{const txt=all.map(c=>c.front.replace(/[\t\n]/g,' ')+'\t'+c.back.replace(/[\t\n]/g,' ')).join('\n');
     try{await navigator.clipboard.writeText(txt);toast('Copied '+all.length+' cards as tab-separated text')}catch(e){toast('Copy was blocked by the browser')}};
+  $('#lim').onclick=()=>limitsDlg(d);
   $('#ren').onclick=()=>{dialog(`<h3>Rename deck</h3><label>Name<input type="text" id="rn" value="${esc(d.name)}" maxlength="80"></label><div class="drow"><button class="btn ghost" value="cancel" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>`,()=>{const v=$('#rn').value.trim();if(v){touch();d.name=v;store.put('decks',d);browse()}})};
   $('#deld').onclick=()=>{$('#confirm').innerHTML=`<span class="hint" style="margin:0 4px">Delete “${esc(d.name)}” and its ${all.length} cards?</span><button class="btn danger" id="yes" type="button">Yes, delete</button><button class="btn ghost" id="no" type="button">Keep</button>`;
     $('#no').onclick=()=>{$('#confirm').innerHTML=''};
@@ -414,18 +431,223 @@ function editCard(c){
     touch();cards=cards.filter(x=>x.id!==c.id);store.del('cards',c.id);undo=undo.filter(u=>u.prev.id!==c.id);if(view.card===c){view.card=null;view.shown=false}dlg.close();render();toast('Card deleted')};
   $('#ereset').onclick=()=>{touch();Object.assign(c,{state:'new',due:0,ivl:0,ease:2.5,reps:0,lapses:0,step:0});store.put('cards',c);if(view.card===c)view.card=null;dlg.close();render();toast('Progress reset, card is new again')};
 }
-function importDlg(deckId){
-  if(!decks.length){toast('Create a deck first');return}
-  dialog(`<h3>Import cards</h3>
-    <label>Into deck<select id="idk">${decks.map(d=>`<option value="${esc(d.id)}"${d.id===deckId?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
-    <label>One card per line. Separate front and back with a tab (as copied from a spreadsheet or Anki export), <b>::</b>, or a semicolon.<textarea id="itx" rows="8" placeholder="bonjour :: hello&#10;merci :: thank you&#10;au revoir;goodbye"></textarea></label>
-    <div class="drow"><span class="hint" id="icount">0 cards found</span><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Import</button></div>`,
-  ()=>{const rows=parse($('#itx').value);if(!rows.length){toast('No cards found. Check the separators.');return false}
-    touch();const did=$('#idk').value,t=Date.now();rows.forEach(([f,b],i)=>{const c=newCard(did,f,b);c.created=t+i;cards.push(c);store.put('cards',c)});
-    toast('Imported '+rows.length+' cards');go({name:'browse',deck:did})});
-  const tx=$('#itx');tx.oninput=()=>{const n=parse(tx.value).length;$('#icount').textContent=n+' card'+(n===1?'':'s')+' found'};
+/* ---------- import screen: drop a file or paste text, preview, then add ---------- */
+function importDlg(deckId){go({name:'import',deck:deckId||null})}
+const plain=t=>String(t).replace(/\*\*(.+?)\*\*|\*(.+?)\*|`(.+?)`/g,(_,x,y,z)=>x||y||z);
+const cardKey=(f,b)=>(f+'\u0000'+b).toLowerCase().replace(/\s+/g,' ');
+function setImp(r,fileName){
+  const have=new Set(cards.map(c=>cardKey(c.front,c.back)));
+  const base=(fileName||'').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+  const known=view.deck&&deckOf(view.deck)?view.deck:null;
+  view.imp={file:fileName||'',source:r.source,media:r.media||0,decks:r.decks||[],
+    rows:r.cards.map(c=>({...c,on:true,dup:have.has(cardKey(c.front,c.back))})),
+    mode:r.decks&&r.decks.length?'keep':'one',target:known||'__new',newName:base||'Imported cards',
+    keep:true,swap:false,skipDup:true};
+  view.busy=null;view.err=null;render();window.scrollTo(0,0);
 }
-function parse(s){return s.split(/\r?\n/).map(l=>{const m=l.includes('\t')?l.split('\t'):l.includes('::')?l.split('::'):l.split(';');return [m[0],m.slice(1).join(' ')].map(x=>(x||'').trim())}).filter(([f,b])=>f&&b)}
+async function readImport(file){
+  if(!file)return;
+  view.busy=`Reading ${file.name}…`;view.err=null;render();
+  try{setImp(await readFile(file,LIBS),file.name)}
+  catch(e){console.warn(e);view.busy=null;view.err=e&&e.message?e.message:'Could not read that file.';render()}
+}
+function impPicked(){const m=view.imp;return m.rows.filter(r=>r.on&&!(m.skipDup&&r.dup))}
+function importView(){
+  updStreak();
+  const m=view.imp,s=n=>n===1?'':'s';
+  const head=`<div class="st-top"><button class="btn ghost" id="back" type="button">All decks</button><h2>Import cards</h2></div>`;
+  if(!m){
+    app.innerHTML=head+`
+    <label class="drop${view.busy?' busy':''}" id="drop" for="ifile">
+      <span class="drop-ic" aria-hidden="true"><i></i><i></i></span>
+      <b>${view.busy?esc(view.busy):'Drop a file here, or choose one'}</b>
+      <span>Anki decks (.apkg), spreadsheets (.xlsx, .csv) and text files (.txt)</span>
+      <input type="file" id="ifile" accept=".apkg,.colpkg,.csv,.tsv,.txt,.md,.xlsx,text/plain,text/csv" hidden>
+    </label>
+    ${view.err?`<p class="imp-err" role="alert">${esc(view.err)}</p>`:''}
+    <div class="or"><span>or paste text</span></div>
+    <form class="paste" id="pf">
+      <textarea id="itx" rows="7" placeholder="bonjour - hello&#10;merci :: thank you&#10;au revoir;goodbye">${esc(view.text||'')}</textarea>
+      <div class="row"><span class="hint" id="icount">One card per line. Separate front and back with a tab, “ - ”, “::” or “;”. Q: and A: lines work too.</span><button class="btn pri" type="submit" id="ipre" disabled>Preview cards</button></div>
+    </form>`;
+    const fi=$('#ifile'),dz=$('#drop'),tx=$('#itx');
+    fi.onchange=()=>{readImport(fi.files[0]);fi.value=''};
+    dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};
+    dz.ondragleave=()=>dz.classList.remove('over');
+    dz.ondrop=e=>{e.preventDefault();e.stopPropagation();dz.classList.remove('over');readImport(e.dataTransfer.files[0])};
+    const upd=()=>{view.text=tx.value;const n=parseText(tx.value).length;$('#ipre').disabled=!n;$('#ipre').textContent=n?`Preview ${n} card${s(n)}`:'Preview cards'};
+    tx.oninput=upd;upd();
+    $('#pf').onsubmit=e=>{e.preventDefault();const r=parseText(tx.value);if(r.length)setImp({cards:r,source:'text'},'')};
+    $('#back').onclick=()=>go({name:'home'});
+    return;
+  }
+  const pick=impPicked(),dups=m.rows.filter(r=>r.dup).length,withSched=m.rows.filter(r=>r.sched).length;
+  const deckOpts=decks.map(d=>`<option value="${esc(d.id)}"${m.target===d.id?' selected':''}>${esc(d.name)}</option>`).join('')+`<option value="__new"${m.target==='__new'?' selected':''}>New deck…</option>`;
+  const MAX=400,shown=m.rows.slice(0,MAX);
+  const sub=[m.file?esc(m.file):'Pasted text',m.decks.length>1?`${m.decks.length} decks`:'',m.media?`${m.media} picture${s(m.media)} and sound${s(m.media)} left out, since Flashz cards are text only`:''].filter(Boolean).join(' · ');
+  app.innerHTML=head+`
+  <div class="imp-h"><div><h3>${m.rows.length} card${s(m.rows.length)} found</h3><p class="hint">${sub}</p></div><button class="btn ghost" id="iagain" type="button">Choose a different file</button></div>
+  <div class="imp-o">
+    <fieldset><legend>Put them in</legend>
+      ${m.decks.length?`<label class="chk"><input type="radio" name="im" value="keep"${m.mode==='keep'?' checked':''}>${m.decks.length>1?'Keep the Anki decks':'Its own deck'} <span class="hint">${esc(m.decks.slice(0,4).join(', '))}${m.decks.length>4?` and ${m.decks.length-4} more`:''}</span></label>
+      <label class="chk"><input type="radio" name="im" value="one"${m.mode==='one'?' checked':''}>One deck I choose</label>`:''}
+      <div class="imp-deck"${m.mode==='one'?'':' hidden'}><select id="itg" aria-label="Deck">${deckOpts}</select><input type="text" id="inn" maxlength="80" aria-label="New deck name" value="${esc(m.newName)}"${m.target==='__new'?'':' hidden'}></div>
+    </fieldset>
+    <fieldset><legend>Options</legend>
+      <label class="chk"><input type="checkbox" id="isw"${m.swap?' checked':''}>Swap front and back</label>
+      ${dups?`<label class="chk"><input type="checkbox" id="isd"${m.skipDup?' checked':''}>Skip ${dups} card${s(dups)} you already have</label>`:''}
+      ${withSched?`<label class="chk"><input type="checkbox" id="iks"${m.keep?' checked':''}>Keep Anki review progress <span class="hint">${withSched} card${s(withSched)} already learned</span></label>`:''}
+    </fieldset>
+  </div>
+  <div class="tb imp-tb"><span class="hint">${pick.length} of ${m.rows.length} selected. Tap a card to fix it.</span><button class="btn ghost" id="iall" type="button">Select all</button><button class="btn ghost" id="inone" type="button">Select none</button></div>
+  <div class="list ilist">${shown.map((r,i)=>{const [f,b]=(m.swap?[r.back,r.front]:[r.front,r.back]).map(plain),off=!r.on||(m.skipDup&&r.dup);
+    return `<div class="irow${off?' off':''}"><input type="checkbox" data-i="${i}" aria-label="Import this card"${r.on?' checked':''}${m.skipDup&&r.dup?' disabled':''}>
+      <button class="item" data-e="${i}" type="button"><span class="f">${esc(f.replace(/\n/g,' '))}</span><span class="b">${esc(b.replace(/\n/g,' '))}</span><span class="d">${r.dup?'Already have':m.mode==='keep'&&m.decks.length>1?esc(r.deck.split('::').pop()):r.sched&&m.keep?'Learned':''}</span></button></div>`}).join('')}</div>
+  ${m.rows.length>MAX?`<p class="note">Showing the first ${MAX}. The other ${m.rows.length-MAX} will be imported too.</p>`:''}
+  <div class="imp-go"><button class="btn pri" id="igo" type="button"${pick.length?'':' disabled'}>Import ${pick.length} card${s(pick.length)}</button></div>`;
+  $('#back').onclick=()=>go({name:'home'});
+  $('#iagain').onclick=()=>{view.imp=null;render()};
+  app.querySelectorAll('input[name=im]').forEach(x=>x.onchange=()=>{m.mode=x.value;importView()});
+  $('#itg').onchange=e=>{m.target=e.target.value;importView()};
+  $('#inn').oninput=e=>{m.newName=e.target.value};
+  $('#isw').onchange=e=>{m.swap=e.target.checked;importView()};
+  if($('#isd'))$('#isd').onchange=e=>{m.skipDup=e.target.checked;importView()};
+  if($('#iks'))$('#iks').onchange=e=>{m.keep=e.target.checked;importView()};
+  $('#iall').onclick=()=>{m.rows.forEach(r=>r.on=true);importView()};
+  $('#inone').onclick=()=>{m.rows.forEach(r=>r.on=false);importView()};
+  app.querySelectorAll('[data-i]').forEach(x=>x.onchange=()=>{m.rows[+x.dataset.i].on=x.checked;const y=scrollY;importView();scrollTo(0,y)});
+  app.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const r=m.rows[+x.dataset.e];
+    dialog(`<h3>Fix this card</h3><label>Front<textarea id="xf">${esc(r.front)}</textarea></label><label>Back<textarea id="xb">${esc(r.back)}</textarea></label>
+      <div class="drow"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>`,
+    ()=>{const f=$('#xf').value.trim(),b=$('#xb').value.trim();if(!f||!b){toast('Front and back both need text');return false}
+      const y=scrollY;r.front=f;r.back=b;r.on=true;importView();scrollTo(0,y)})});
+  $('#igo').onclick=doImport;
+}
+function doImport(){
+  const m=view.imp,list=impPicked();if(!list.length)return;
+  if(m.mode==='one'&&m.target==='__new'&&!m.newName.trim()){toast('Give the new deck a name');$('#inn').focus();return}
+  touch();
+  const t=Date.now(),newDecks=[],made=[];let lastDeck=null;
+  const deckFor=name=>{name=name.trim()||'Imported cards';let d=decks.find(x=>x.name===name);
+    if(!d){d={id:uid(),name,color:COLORS[decks.length%COLORS.length],created:Date.now()+decks.length};decks.push(d);newDecks.push(d)}return d.id};
+  const one=m.mode==='one'?(m.target==='__new'?deckFor(m.newName):m.target):null;
+  list.forEach((r,i)=>{const [f,b]=m.swap?[r.back,r.front]:[r.front,r.back];
+    const c=newCard(one||deckFor(r.deck),f,b);c.created=t+i;if(m.keep&&r.sched&&!m.swap)Object.assign(c,r.sched);
+    cards.push(c);made.push(c);lastDeck=c.deck});
+  newDecks.forEach(d=>store.put('decks',d));
+  if(store.putMany)store.putMany('cards',made);else made.forEach(c=>store.put('cards',c));
+  const nd=new Set(made.map(c=>c.deck)).size;
+  toast(`Imported ${made.length} card${made.length===1?'':'s'}${nd>1?` into ${nd} decks`:''}`);
+  view.imp=null;view.text='';
+  go(nd>1?{name:'home'}:{name:'browse',deck:lastDeck});
+}
+
+function limitsDlg(d){
+  const nl=newLim(d),rl=revLim(d),dn=doneToday('newToday',d.id),dr=doneToday('revToday',d.id);
+  dialog(`<h3>Daily limits</h3>
+    <p class="note" style="margin:0">Choose how many cards <b>${esc(d.name)}</b> shows you each day. Cards you’re in the middle of learning always come back, whatever the limit.</p>
+    <label>New cards per day<input type="number" id="ln" min="0" max="9999" step="1" inputmode="numeric" required value="${nl}"></label>
+    <label>Reviews per day<input type="number" id="lr" min="0" max="99999" step="1" inputmode="numeric" placeholder="No limit" value="${Number.isFinite(rl)?rl:''}"><span class="hint">Leave empty for no limit. A low limit means reviews pile up, so most people leave this empty.</span></label>
+    ${decks.length>1?'<label class="chk"><input type="checkbox" id="lall">Use these limits for all my decks</label>':''}
+    <p class="hint" style="margin:0">Today in this deck: ${dn} new card${dn===1?'':'s'} and ${dr} review${dr===1?'':'s'} studied.</p>
+    <div class="drow"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div>`,
+  ()=>{
+    const n=Math.round(+$('#ln').value),rv=$('#lr').value.trim(),r=rv===''?null:Math.round(+rv);
+    if(!Number.isFinite(n)||n<0||(r!==null&&(!Number.isFinite(r)||r<0))){toast('Use whole numbers, 0 or more');return false}
+    touch();const all=$('#lall')&&$('#lall').checked;
+    for(const x of all?decks:[d]){x.newPerDay=n;if(r===null)delete x.revPerDay;else x.revPerDay=r;store.put('decks',x)}
+    render();toast(all?'Limits saved for all decks':'Limits saved');
+  });
+}
+
+/* ---------- progress ---------- */
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const longDate=t=>{const x=new Date(t);return `${WD[x.getDay()]} ${x.getDate()} ${MON[x.getMonth()]}`};
+function bestStreak(){
+  const ks=Object.keys(stats.days).filter(k=>stats.days[k]>0).sort();let best=0,run=0,prev=null;
+  for(const k of ks){const t=new Date(k+'T12:00');run=prev&&Math.round((t-prev)/DAY)===1?run+1:1;best=Math.max(best,run);prev=t}
+  return best;
+}
+function progress(){
+  updStreak();
+  const now=Date.now(),days=stats.days,right=stats.right||{},s=n=>n===1?'':'s';
+  const todayN=days[dayKey()]||0,streak=streakDays(),best=Math.max(bestStreak(),streak);
+  let r30=0,ok=0,okOf=0,active=0;
+  for(let i=0;i<30;i++){const k=dayKey(now-i*DAY),n=days[k]||0;r30+=n;if(n)active++;if(right[k]!=null&&n){ok+=Math.min(right[k],n);okOf+=n}}
+  const pct=okOf?Math.round(ok/okOf*100):null;
+  const learned=cards.filter(c=>c.state==='review').length,mature=cards.filter(c=>c.state==='review'&&c.ivl>=21).length;
+  const tile=(v,l,sub)=>`<div class="tile"><span class="tv">${v}</span><span class="tl">${l}</span>${sub?`<span class="ts">${sub}</span>`:''}</div>`;
+
+  /* activity heatmap: last 52 weeks, Sunday-first columns */
+  const start=new Date(sod());start.setDate(start.getDate()-start.getDay()-51*7);
+  let max=0;for(let i=0;i<52*7+7;i++){const v=days[dayKey(+start+i*DAY+3600e3*12)]||0;if(v>max)max=v}
+  const lvl=n=>!n?0:Math.min(4,Math.ceil(n/Math.max(1,max)*4));
+  let cells='',months='',lastM=-1;
+  for(let w=0;w<52;w++){
+    const wk=new Date(start);wk.setDate(start.getDate()+w*7);
+    if(wk.getMonth()!==lastM&&wk.getDate()<=7){months+=`<span style="grid-column:${w+1}">${MON[wk.getMonth()]}</span>`;lastM=wk.getMonth()}
+    for(let d=0;d<7;d++){
+      const x=new Date(wk);x.setDate(wk.getDate()+d);const t=+x;
+      if(t>now){cells+=`<i class="hm-x" style="grid-column:${w+1};grid-row:${d+1}"></i>`;continue}
+      const n=days[dayKey(t)]||0,lab=`${n} card${s(n)} on ${longDate(t)}`;
+      cells+=`<i class="l${lvl(n)}" style="grid-column:${w+1};grid-row:${d+1}" data-tip="${lab}" aria-label="${lab}" role="img"></i>`;
+    }
+  }
+
+  /* forecast: cards due over the next 14 days, all decks */
+  const fc=Array(14).fill(0),e0=eod();
+  for(const c of cards){if(c.state==='new')continue;
+    const i=c.due<=e0?0:Math.ceil((c.due-e0)/DAY);if(i<14)fc[i]++}
+  const fmax=Math.max(1,...fc),top=fc.indexOf(Math.max(...fc));
+  const bars=fc.map((n,i)=>{const t=sod()+i*DAY+DAY/2,lab=i===0?'Today':i===1?'Tomorrow':longDate(t);
+    return `<div class="fb" data-tip="${n} card${s(n)} due ${i<2?lab.toLowerCase():'on '+lab}" aria-label="${n} due ${lab}" role="img">
+      <span class="fv">${(i===0||i===top)&&n?n:''}</span><span class="bar-in" style="height:${n?Math.max(3,n/fmax*100):0}%"></span>
+      <span class="fx">${i===0?'Today':i%2?'':WD[new Date(t).getDay()].slice(0,2)}</span></div>`}).join('');
+  const wk=fc.slice(0,7).reduce((a,b)=>a+b,0);
+
+  /* each deck: how much of it you know */
+  const deckRows=decks.slice().sort((a,b)=>a.created-b.created).map(d=>{
+    const cs=cards.filter(c=>c.deck===d.id),t=cs.length;
+    const b={mature:0,young:0,learn:0,new:0};
+    for(const c of cs){if(c.state==='new')b.new++;else if(c.state==='review')b[c.ivl>=21?'mature':'young']++;else b.learn++}
+    const seg=(k,l)=>b[k]?`<span class="sg sg-${k}" style="flex:${b[k]}" data-tip="${b[k]} ${l}" aria-label="${b[k]} ${l}" role="img"></span>`:'';
+    const known=t?Math.round((b.mature+b.young)/t*100):0;
+    return `<li class="pd"><div class="pd-n"><span class="tab" style="--c:${esc(d.color)}"></span><button class="deck-n" data-browse="${esc(d.id)}" type="button">${esc(d.name)}</button></div>
+      <div class="pd-bar">${t?seg('mature','well known')+seg('young','learned recently')+seg('learn','still learning')+seg('new','not studied yet'):'<span class="sg sg-empty"></span>'}</div>
+      <div class="pd-v"><b>${known}%</b> learned<small>${t} card${s(t)} · ${newLim(d)} new a day</small></div></li>`}).join('');
+
+  /* the cards you forget most */
+  const hard=cards.filter(c=>(c.lapses||0)>0).sort((a,b)=>b.lapses-a.lapses||a.ease-b.ease).slice(0,6);
+
+  app.innerHTML=`<div class="st-top"><button class="btn ghost" id="back" type="button">All decks</button><h2>Your progress</h2></div>
+  <div class="tiles">
+    ${tile(todayN,'reviewed today')}
+    ${tile(streak,`day streak`,`Best ${best} day${s(best)}`)}
+    ${tile(r30,'reviews in 30 days',`On ${active} of 30 days`)}
+    ${tile(pct==null?'–':pct+'%','remembered',pct==null?'Shows after your next review':'Answers other than Again, last 30 days')}
+    ${tile(learned,`card${s(learned)} learned`,`${mature} well known (3+ weeks)`)}
+  </div>
+  <section class="pg"><div class="pg-h"><h3>Study days</h3><span class="legend">Less<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>More</span></div>
+    <div class="hm-scroll" id="hms"><div class="hm-months">${months}</div><div class="hm">${cells}</div></div></section>
+  <section class="pg"><div class="pg-h"><h3>Coming up</h3><span class="hint">${wk} card${s(wk)} due in the next 7 days</span></div>
+    <div class="fcast">${bars}</div></section>
+  <section class="pg"><div class="pg-h"><h3>Decks</h3><span class="legend"><i class="sg-mature"></i>Well known<i class="sg-young"></i>Learned<i class="sg-learn"></i>Learning<i class="sg-new"></i>New</span></div>
+    ${deckRows?`<ul class="pdl">${deckRows}</ul>`:'<div class="empty">No decks yet.</div>'}</section>
+  <section class="pg"><div class="pg-h"><h3>Cards you forget most</h3></div>
+    ${hard.length?`<div class="list">${hard.map(c=>`<button class="item" data-id="${esc(c.id)}" type="button"><span class="f">${esc(c.front.replace(/\n/g,' '))}</span><span class="b">${esc((deckOf(c.deck)||{}).name||'')}</span><span class="d">Forgot ${c.lapses}×</span></button>`).join('')}</div><p class="note">Tap a card to reword it. Cards that keep slipping are often too long or too alike to another card.</p>`
+      :'<div class="empty">Nothing yet. Cards you press Again on after learning them will show up here.</div>'}</section>`;
+  $('#back').onclick=()=>go({name:'home'});
+  app.querySelectorAll('.item').forEach(b=>b.onclick=()=>editCard(cards.find(c=>c.id===b.dataset.id)));
+  const hs=$('#hms');hs.scrollLeft=hs.scrollWidth;
+}
+
+/* hover labels for charts */
+const tip=document.createElement('div');tip.id='tip';tip.setAttribute('aria-hidden','true');document.body.appendChild(tip);
+app.addEventListener('pointerover',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.classList.remove('on');return}
+  tip.textContent=t.dataset.tip;const r=t.getBoundingClientRect();
+  tip.style.left=Math.min(innerWidth-90,Math.max(90,r.left+r.width/2))+'px';tip.style.top=r.top+'px';tip.classList.add('on')});
+app.addEventListener('pointerleave',()=>tip.classList.remove('on'));
+addEventListener('scroll',()=>tip.classList.remove('on'),{passive:true});
 
 /* ---------- misc ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
@@ -433,7 +655,8 @@ app.addEventListener('click',e=>{const s=e.target.closest('[data-study]'),b=e.ta
   if(s)go({name:'study',deck:s.dataset.study});else if(b)go({name:'browse',deck:b.dataset.browse})});
 $('#home').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')go({name:'home'})};
 $('#nav-add').onclick=()=>{const d=view.deck||(decks[0]&&decks[0].id);if(!d){go({name:'home'});toast('Create a deck first');return}go({name:'browse',deck:d,adding:true})};
-$('#nav-imp').onclick=()=>importDlg(view.deck||(decks[0]&&decks[0].id));
+$('#nav-prog').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')go({name:'progress'})};
+$('#nav-imp').onclick=()=>{if(view.name!=='login'&&view.name!=='loading')importDlg(view.deck)};
 document.addEventListener('keydown',e=>{
   if(view.name!=='study'||dlg.open||(e.target.closest&&e.target.closest('input,textarea,select'))||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key===' '||e.key==='Enter'){if(!view.card)return;e.preventDefault();if(!view.shown)reveal();else answer(3)}
@@ -441,7 +664,12 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='z'||e.key==='Z')doUndo();
   else if((e.key==='e'||e.key==='E')&&view.card)editCard(view.card);
 });
-setInterval(()=>{if(view.name==='home')home();else if(view.name==='study'&&!view.card)study()},60000);
+addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;e.preventDefault();
+  if(view.name==='login'||view.name==='loading'||dlg.open)return;
+  if(/\.json$/i.test(f.name)){importBackup(f);return}
+  if(view.name!=='import')go({name:'import',deck:view.deck||null});readImport(f)});
+setInterval(()=>{if(view.name==='progress')return;if(view.name==='home')home();else if(view.name==='study'&&!view.card)study()},60000);
 
 /* ---------- dotted globe background: simplified coastlines as [lon,lat] ---------- */
 const LAND=[

@@ -164,6 +164,7 @@ body.gate .logo{cursor:default}
 .sent .linkbtn{justify-self:center;margin-top:4px}
 #guest{margin-top:22px}
 .fine{color:var(--mute);font-size:13px;margin:8px auto 0;max-width:34ch}
+.fine a,.note a{color:var(--wh);font-weight:700;text-underline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:420px){.gate-card{padding:28px 20px 22px;box-shadow:6px 6px 0 0 var(--bk),6px 6px 0 3px var(--wh)}}
 

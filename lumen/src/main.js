@@ -394,7 +394,8 @@ function home(){
   ${sample?`<p class="note">These are sample decks with made-up review history, so you can try things out. The history clears and your own progress is saved from your first change.</p>`:''}
   <div class="backup"><p class="note" id="sync" role="status">${esc(syncText())}</p>
     <div class="acts">${store.sb?`<button class="btn" id="acct" type="button">${store.user&&store.user.email?'Account':'Add email'}</button>`:''}<button class="btn ghost" id="bexp" type="button">Export backup</button><label class="btn ghost" for="bimp">Restore backup</label><input type="file" id="bimp" accept="application/json,.json" hidden></div></div>
-  <p class="note">The background shows a slowly spinning dotted globe. <button class="linkbtn" id="inkt" type="button">${gl.on?'Turn it off':'Turn it on'}</button></p>`;
+  <p class="note">The background shows a slowly spinning dotted globe. <button class="linkbtn" id="inkt" type="button">${gl.on?'Turn it off':'Turn it on'}</button></p>
+  <p class="note"><a href="${import.meta.env.BASE_URL}privacy.html">Privacy policy</a></p>`;
   $('#bexp').onclick=exportBackup;
   $('#bimp').onchange=e=>{const f=e.target.files[0];if(f)importBackup(f);e.target.value=''};
   if($('#acct'))$('#acct').onclick=accountDlg;
@@ -951,6 +952,7 @@ function login(){
     <div id="gmail"></div>
     <button class="linkbtn" id="guest" type="button">Continue without an account</button>
     <p class="fine">Without an account your cards stay tied to this browser. You can add an email later.</p>
+    <p class="fine"><a href="${import.meta.env.BASE_URL}privacy.html">Privacy policy</a></p>
   </section>`;
   emailForm();
   app.querySelectorAll('.sso').forEach(b=>b.onclick=async()=>{

@@ -193,9 +193,7 @@ function accountDlg(){
 
 /* ---------- sample content, kept in memory until the first change ---------- */
 const SAMPLES=[
- ['Spanish basics',0,[['el perro','the dog'],['la manzana','the apple'],['¿Dónde está la estación?','Where is the station?'],['tener hambre','to be hungry\n*Tengo hambre* = I am hungry'],['ayer','yesterday'],['la biblioteca','the library'],['despacio','slowly'],['Me gustaría…','I would like…'],['el fin de semana','the weekend'],['madrugar','to get up early']]],
  ['World capitals',1,[['Australia','Canberra'],['Canada','Ottawa'],['Brazil','Brasília'],['Kenya','Nairobi'],['Vietnam','Hanoi'],['New Zealand','Wellington'],['Morocco','Rabat'],['Peru','Lima'],['Turkey','Ankara']]],
- ['Cell biology',2,[['What does the mitochondrion do?','Makes ATP through **cellular respiration**'],['Where are ribosomes made?','In the **nucleolus**'],['What is osmosis?','Diffusion of water across a semi-permeable membrane, from low to high solute concentration'],['Name the 4 phases of mitosis','Prophase, metaphase, anaphase, telophase'],['What does the Golgi apparatus do?','Modifies, sorts and packages proteins for secretion'],['Prokaryote vs eukaryote','Eukaryotes have a nucleus and membrane-bound organelles; prokaryotes do not']]]
 ];
 function loadSamples(){
   const now=Date.now();
